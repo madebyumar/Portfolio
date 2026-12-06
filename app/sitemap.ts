@@ -2,6 +2,9 @@ import type { MetadataRoute } from 'next'
 import { getLiveBlogs, getLiveProjects } from '@/lib/data/portfolio'
 import { getSiteUrl } from '@/lib/env'
 
+// Rebuild hourly so posts published from the admin/SQL appear without a redeploy.
+export const revalidate = 3600
+
 function toDate(value?: string): Date | undefined {
   if (!value) return undefined
   const d = new Date(value)
