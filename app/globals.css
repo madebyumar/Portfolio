@@ -109,6 +109,46 @@ body {
   color: var(--accent);
 }
 
+.article-body h2,
+.article-body h3,
+.article-body h4 {
+  font-family: var(--font-display), sans-serif;
+  color: var(--ink);
+  line-height: 1.25;
+  scroll-margin-top: 120px;
+}
+
+.article-body h2 { font-size: clamp(24px, 3vw, 32px); margin: 56px 0 16px; }
+.article-body h3 { font-size: 21px; margin: 40px 0 12px; }
+.article-body h4 { font-size: 17px; margin: 28px 0 10px; }
+
+.article-body p,
+.article-body ul,
+.article-body ol,
+.article-body pre,
+.article-body blockquote {
+  margin: 0 0 20px;
+}
+
+.article-body ul,
+.article-body ol {
+  padding-left: 24px;
+}
+
+.article-body li { margin-bottom: 8px; }
+
+.article-body blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 4px 0 4px 18px;
+  color: var(--ink-85);
+}
+
+.article-body :not(pre) > code {
+  padding: 1px 5px;
+  background: var(--card);
+  border: 1px solid var(--line-18);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {

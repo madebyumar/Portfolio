@@ -10,10 +10,11 @@ import type { BlogPost, Profile } from '@/lib/data/types'
 
 interface BlogArticleClientProps {
   post: BlogPost
+  related?: BlogPost[]
   profile?: Profile
 }
 
-export function BlogArticleClient({ post, profile }: BlogArticleClientProps) {
+export function BlogArticleClient({ post, related = [], profile }: BlogArticleClientProps) {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
       <Navbar
@@ -135,6 +136,68 @@ export function BlogArticleClient({ post, profile }: BlogArticleClientProps) {
             __html: renderMarkdown(post.content || post.excerpt || ''),
           }}
         />
+
+        <aside
+          aria-label="Work with Umar"
+          style={{
+            marginTop: '64px',
+            padding: '28px 32px',
+            border: '1px solid var(--line-20)',
+            background: 'var(--card)',
+          }}
+        >
+          <p style={{ margin: '0 0 8px', fontWeight: 600, color: 'var(--ink)', fontSize: '18px' }}>
+            Need this built for your product?
+          </p>
+          <p style={{ margin: '0 0 16px', color: 'var(--ink-72)', lineHeight: 1.7 }}>
+            I build production Laravel, MERN and Python/AI systems for startups and agencies —
+            APIs, dashboards, OpenAI integrations and computer vision.
+          </p>
+          <Link
+            href="/hire"
+            style={{
+              fontFamily: 'var(--font-mono), monospace',
+              fontSize: '13px',
+              color: 'var(--accent)',
+              borderBottom: '1px solid var(--accent)',
+              paddingBottom: '4px',
+              textDecoration: 'none',
+            }}
+          >
+            HIRE ME FOR YOUR PROJECT →
+          </Link>
+        </aside>
+
+        {related.length > 0 && (
+          <nav aria-label="Related articles" style={{ marginTop: '64px' }}>
+            <h2
+              style={{
+                fontFamily: 'var(--font-display), sans-serif',
+                fontSize: '24px',
+                margin: '0 0 20px',
+              }}
+            >
+              Related articles
+            </h2>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '16px' }}>
+              {related.map((r) => (
+                <li key={r.slug} style={{ borderBottom: '1px solid var(--line)', paddingBottom: '16px' }}>
+                  <Link
+                    href={`/blog/${r.slug}`}
+                    style={{ color: 'var(--ink)', textDecoration: 'none', fontWeight: 600, fontSize: '17px' }}
+                  >
+                    {r.title}
+                  </Link>
+                  {r.excerpt && (
+                    <p style={{ margin: '6px 0 0', color: 'var(--ink-60)', fontSize: '14.5px', lineHeight: 1.6 }}>
+                      {r.excerpt}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         <div
           style={{

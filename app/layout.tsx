@@ -5,8 +5,13 @@ import './globals.css'
 import { PortfolioScripts } from '@/components/portfolio/effects/PortfolioScripts'
 import { AnimationProvider } from '@/components/portfolio/effects/AnimationProvider'
 import { VisitTracker } from '@/components/portfolio/effects/VisitTracker'
+import { ConsentBanner } from '@/components/portfolio/effects/ConsentBanner'
+import { HeatmapTracker } from '@/components/portfolio/effects/HeatmapTracker'
+import { AnalyticsScripts } from '@/components/portfolio/effects/AnalyticsScripts'
+import { MaintenanceWrapper } from '@/components/portfolio/effects/MaintenanceWrapper'
 import { ChatWidget } from '@/components/portfolio/chat/ChatWidget'
 import { getSiteUrl } from '@/lib/env'
+import { getSiteOps } from '@/lib/site-ops'
 import { SEO_DESCRIPTION, SEO_KEYWORDS, SEO_TITLE } from '@/lib/seo/keywords'
 import { getLiveThemePaletteId } from '@/lib/data/portfolio'
 import { buildPaletteCSS, getPalette } from '@/lib/theme/palettes'
@@ -68,8 +73,10 @@ export const metadata: Metadata = {
     title: SEO_TITLE,
     description: SEO_DESCRIPTION,
   },
+  // No site-wide canonical: each page sets its own, otherwise subpages would all
+  // declare the homepage as canonical.
   alternates: {
-    canonical: '/',
+    types: { 'application/rss+xml': [{ url: '/rss.xml', title: 'Umar Shoaib — Blog' }] },
   },
   robots: {
     index: true,
@@ -162,7 +169,7 @@ const jsonLd = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const paletteId = await getLiveThemePaletteId()
+  const [paletteId, siteOps] = await Promise.all([getLiveThemePaletteId(), getSiteOps()])
   const palette = getPalette(paletteId)
   const paletteCss = buildPaletteCSS(palette)
 
@@ -191,9 +198,17 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <PortfolioScripts />
+        <AnalyticsScripts
+          gaMeasurementId={siteOps.gaMeasurementId}
+          plausibleDomain={siteOps.plausibleDomain}
+        />
         <VisitTracker />
-        <AnimationProvider>{children}</AnimationProvider>
-        <ChatWidget />
+        <HeatmapTracker />
+        <ConsentBanner />
+        <MaintenanceWrapper enabled={siteOps.maintenanceMode}>
+          <AnimationProvider>{children}</AnimationProvider>
+          <ChatWidget />
+        </MaintenanceWrapper>
       </body>
     </html>
   )

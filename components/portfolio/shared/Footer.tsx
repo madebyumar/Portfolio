@@ -133,7 +133,13 @@ export function Footer({
           <Link href="/blog" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
             BLOG
           </Link>
-          <Link href="/hire" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
+          <Link
+            href="/hire"
+            style={{ color: 'var(--ink-72)', textDecoration: 'none' }}
+            onClick={() => {
+              void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('hire_cta', { source: 'footer' }))
+            }}
+          >
             HIRE ME
           </Link>
           <Link href="/#contact" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>

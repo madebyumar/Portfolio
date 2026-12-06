@@ -6,10 +6,13 @@ import { BlogPageClient } from '@/components/portfolio/pages/BlogPageClient'
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'Blog & Writing',
+  title: 'Laravel, AI & Full-Stack Development Blog',
   description:
-    'Technical articles on Laravel, Python, AI integration, and systems architecture by Umar Shoaib.',
-  alternates: { canonical: '/blog' },
+    'Practical Laravel, REST API, OpenAI, Python and computer vision tutorials with production code — written by full-stack & AI engineer Umar Shoaib.',
+  alternates: {
+    canonical: '/blog',
+    types: { 'application/rss+xml': [{ url: '/rss.xml', title: 'Umar Shoaib — Blog' }] },
+  },
 }
 
 export default async function BlogPage() {

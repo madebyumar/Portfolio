@@ -1,0 +1,2 @@
+-- Applied via Supabase: production_cms_analytics_crm_rbac
+-- See plan: admin UI + visitor intelligence + CRM + RBAC

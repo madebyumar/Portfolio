@@ -213,7 +213,13 @@ export function Navbar({
             {themeIcon}
           </button>
 
-          <Link href="/hire" className="nav-hire-btn">
+          <Link
+            href="/hire"
+            className="nav-hire-btn"
+            onClick={() => {
+              void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('hire_cta', { source: 'navbar' }))
+            }}
+          >
             HIRE ME ↗
           </Link>
 

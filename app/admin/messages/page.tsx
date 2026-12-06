@@ -11,6 +11,8 @@ interface ContactMessage {
   subject: string | null
   message: string
   is_read: boolean
+  status?: 'new' | 'read' | 'replied' | 'archived' | string
+  admin_note?: string | null
   created_at: string
 }
 
@@ -41,16 +43,27 @@ export default function AdminMessagesPage() {
   }, [fetchMessages])
 
   const markReadStatus = async (msg: ContactMessage, is_read: boolean) => {
+    const status = is_read ? (msg.status === 'new' || !msg.status ? 'read' : msg.status) : 'new'
     const { error } = await supabase
       .from('contact_messages')
-      .update({ is_read })
+      .update({ is_read, status })
       .eq('id', msg.id)
 
     if (!error) {
-      setMessages(messages.map(m => m.id === msg.id ? { ...m, is_read } : m))
+      setMessages(messages.map(m => m.id === msg.id ? { ...m, is_read, status } : m))
       if (selectedMessage?.id === msg.id) {
-        setSelectedMessage({ ...selectedMessage, is_read })
+        setSelectedMessage({ ...selectedMessage, is_read, status })
       }
+    }
+  }
+
+  const setStatus = async (msg: ContactMessage, status: 'new' | 'read' | 'replied' | 'archived') => {
+    const is_read = status !== 'new'
+    const { error } = await supabase.from('contact_messages').update({ status, is_read }).eq('id', msg.id)
+    if (!error) {
+      const next = { ...msg, status, is_read }
+      setMessages(messages.map((m) => (m.id === msg.id ? next : m)))
+      if (selectedMessage?.id === msg.id) setSelectedMessage(next)
     }
   }
 
@@ -193,7 +206,27 @@ export default function AdminMessagesPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {(['new', 'read', 'replied', 'archived'] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => void setStatus(selectedMessage, status)}
+                      style={{
+                        background: (selectedMessage.status || (selectedMessage.is_read ? 'read' : 'new')) === status ? '#d4ff3f' : 'transparent',
+                        border: '1px solid rgba(255,255,255,0.2)',
+                        color: (selectedMessage.status || (selectedMessage.is_read ? 'read' : 'new')) === status ? '#0e0e0c' : '#fff',
+                        padding: '6px 12px',
+                        borderRadius: '4px',
+                        fontSize: '11.5px',
+                        fontFamily: 'IBM Plex Mono, monospace',
+                        cursor: 'pointer',
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {status}
+                    </button>
+                  ))}
                   <button
                     onClick={() => markReadStatus(selectedMessage, !selectedMessage.is_read)}
                     style={{

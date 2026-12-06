@@ -1,0 +1,11 @@
+{
+  "framework": "nextjs",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "umarshoaib.com" }],
+      "destination": "https://www.umarshoaib.com/:path*",
+      "permanent": true
+    }
+  ]
+}

@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
+import { countryNameFromCode, parseUserAgent, screenBucket } from '@/lib/analytics/ua'
 
 interface GeoResult {
   country_code?: string | null
   country_name?: string | null
   city?: string | null
   region?: string | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 function parseReferrerHost(referrer: string | null): string | null {
@@ -31,16 +34,28 @@ async function lookupGeo(ip: string, request: Request): Promise<GeoResult> {
     request.headers.get('cf-ipcountry') ||
     request.headers.get('x-country-code')
 
-  if (headerCountry && headerCountry !== 'XX' && headerCountry !== 'T1') {
+  const headerCity = request.headers.get('x-vercel-ip-city')
+  const headerRegion = request.headers.get('x-vercel-ip-country-region')
+
+  // Prefer edge headers when city is present; otherwise enrich via ipwho.is
+  if (headerCountry && headerCountry !== 'XX' && headerCountry !== 'T1' && headerCity) {
     return {
       country_code: headerCountry.toUpperCase(),
-      country_name: headerCountry.toUpperCase(),
-      city: request.headers.get('x-vercel-ip-city'),
-      region: request.headers.get('x-vercel-ip-country-region'),
+      country_name: countryNameFromCode(headerCountry) || headerCountry.toUpperCase(),
+      city: headerCity,
+      region: headerRegion,
     }
   }
 
   if (!ip || ip === 'unknown' || ip === '127.0.0.1' || ip === '::1') {
+    if (headerCountry && headerCountry !== 'XX' && headerCountry !== 'T1') {
+      return {
+        country_code: headerCountry.toUpperCase(),
+        country_name: countryNameFromCode(headerCountry) || headerCountry.toUpperCase(),
+        city: headerCity,
+        region: headerRegion,
+      }
+    }
     return {
       country_code: 'LO',
       country_name: 'Local / Unknown',
@@ -54,22 +69,44 @@ async function lookupGeo(ip: string, request: Request): Promise<GeoResult> {
       next: { revalidate: 0 },
       signal: AbortSignal.timeout(2500),
     })
-    if (!res.ok) return {}
+    if (!res.ok) {
+      if (headerCountry) {
+        return {
+          country_code: headerCountry.toUpperCase(),
+          country_name: countryNameFromCode(headerCountry) || headerCountry.toUpperCase(),
+          city: headerCity,
+          region: headerRegion,
+        }
+      }
+      return {}
+    }
     const data = (await res.json()) as {
       success?: boolean
       country_code?: string
       country?: string
       city?: string
       region?: string
+      latitude?: number
+      longitude?: number
     }
     if (!data.success) return {}
     return {
-      country_code: data.country_code || null,
-      country_name: data.country || null,
-      city: data.city || null,
-      region: data.region || null,
+      country_code: data.country_code || headerCountry?.toUpperCase() || null,
+      country_name: data.country || countryNameFromCode(data.country_code) || null,
+      city: data.city || headerCity || null,
+      region: data.region || headerRegion || null,
+      latitude: typeof data.latitude === 'number' ? data.latitude : null,
+      longitude: typeof data.longitude === 'number' ? data.longitude : null,
     }
   } catch {
+    if (headerCountry) {
+      return {
+        country_code: headerCountry.toUpperCase(),
+        country_name: countryNameFromCode(headerCountry) || headerCountry.toUpperCase(),
+        city: headerCity,
+        region: headerRegion,
+      }
+    }
     return {}
   }
 }
@@ -77,7 +114,7 @@ async function lookupGeo(ip: string, request: Request): Promise<GeoResult> {
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request)
-    const limited = rateLimit(`visit:${ip}`, 30, 60_000)
+    const limited = rateLimit(`visit:${ip}`, 40, 60_000)
     if (!limited.ok) {
       return NextResponse.json({ ok: true, skipped: 'rate_limit' })
     }
@@ -96,6 +133,15 @@ export async function POST(request: Request) {
       typeof fields.userAgent === 'string'
         ? fields.userAgent.trim().slice(0, 400)
         : request.headers.get('user-agent')?.slice(0, 400) || ''
+    const language =
+      typeof fields.language === 'string' ? fields.language.trim().slice(0, 32) : null
+    const width = typeof fields.screenWidth === 'number' ? fields.screenWidth : null
+    const utmSource =
+      typeof fields.utmSource === 'string' ? fields.utmSource.trim().slice(0, 80) : null
+    const utmMedium =
+      typeof fields.utmMedium === 'string' ? fields.utmMedium.trim().slice(0, 80) : null
+    const utmCampaign =
+      typeof fields.utmCampaign === 'string' ? fields.utmCampaign.trim().slice(0, 120) : null
 
     if (!path || !path.startsWith('/') || path.startsWith('/admin') || path.startsWith('/api')) {
       return NextResponse.json({ ok: true, skipped: 'path' })
@@ -103,7 +149,6 @@ export async function POST(request: Request) {
 
     const supabase = await createClient()
 
-    // Soft dedupe: same session + path within 30 minutes
     if (sessionId) {
       const since = new Date(Date.now() - 30 * 60 * 1000).toISOString()
       const { data: existing } = await supabase
@@ -121,6 +166,7 @@ export async function POST(request: Request) {
 
     const geo = await lookupGeo(ip, request)
     const referrerHost = parseReferrerHost(referrer || null)
+    const ua = parseUserAgent(userAgent)
 
     const { error } = await supabase.from('page_visits').insert([
       {
@@ -133,6 +179,16 @@ export async function POST(request: Request) {
         region: geo.region || null,
         user_agent: userAgent || null,
         session_id: sessionId || null,
+        device: ua.device,
+        browser: ua.browser,
+        os: ua.os,
+        language,
+        screen_bucket: screenBucket(width),
+        utm_source: utmSource,
+        utm_medium: utmMedium,
+        utm_campaign: utmCampaign,
+        latitude: geo.latitude ?? null,
+        longitude: geo.longitude ?? null,
       },
     ])
 

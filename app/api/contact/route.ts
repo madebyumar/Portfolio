@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
+import { sendInquiryEmail } from '@/lib/notify/email'
+import { verifyTurnstile } from '@/lib/security/turnstile'
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +32,8 @@ export async function POST(request: Request) {
     const email = typeof fields.email === 'string' ? fields.email.trim() : ''
     const subject = typeof fields.subject === 'string' ? fields.subject.trim() : ''
     const message = typeof fields.message === 'string' ? fields.message.trim() : ''
+    const turnstileToken =
+      typeof fields.turnstileToken === 'string' ? fields.turnstileToken.trim() : undefined
 
     if (
       !name ||
@@ -47,6 +51,11 @@ export async function POST(request: Request) {
       )
     }
 
+    const human = await verifyTurnstile(turnstileToken, ip)
+    if (!human) {
+      return NextResponse.json({ error: 'Captcha failed. Please try again.' }, { status: 400 })
+    }
+
     const supabase = await createClient()
     const { error } = await supabase.from('contact_messages').insert([
       {
@@ -54,6 +63,8 @@ export async function POST(request: Request) {
         email,
         subject: subject || null,
         message,
+        status: 'new',
+        is_read: false,
       },
     ])
 
@@ -61,6 +72,11 @@ export async function POST(request: Request) {
       console.error('Contact message insert failed:', error)
       return NextResponse.json({ error: 'Unable to send your message right now.' }, { status: 500 })
     }
+
+    // Best-effort notify — never fail the visitor response if email is down
+    void sendInquiryEmail({ name, email, subject, message }).then((result) => {
+      if (!result.sent) console.info('Inquiry email not sent:', result.reason)
+    })
 
     return NextResponse.json({ success: true })
   } catch (err: unknown) {

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Plus, Pencil, Trash2, Star, CheckCircle2, Circle, X } from 'lucide-react'
+import { AdminButton, AdminPageHeader } from '@/components/admin/ui'
 
 interface Project {
   id: string
@@ -23,6 +24,10 @@ interface Project {
   display_order: number
   is_featured: boolean
   is_published: boolean
+  meta_title?: string | null
+  meta_description?: string | null
+  og_image?: string | null
+  deleted_at?: string | null
 }
 
 export default function AdminProjectsPage() {
@@ -52,6 +57,9 @@ export default function AdminProjectsPage() {
     display_order: 0,
     is_featured: false,
     is_published: true,
+    meta_title: '',
+    meta_description: '',
+    og_image: '',
   })
 
   const supabase = useMemo(() => createClient(), [])
@@ -61,6 +69,7 @@ export default function AdminProjectsPage() {
     const { data, error } = await supabase
       .from('projects')
       .select('*')
+      .is('deleted_at', null)
       .order('display_order', { ascending: true })
 
     if (error) {
@@ -96,6 +105,9 @@ export default function AdminProjectsPage() {
       display_order: projects.length + 1,
       is_featured: false,
       is_published: true,
+      meta_title: '',
+      meta_description: '',
+      og_image: '',
     })
     setIsModalOpen(true)
   }
@@ -120,6 +132,9 @@ export default function AdminProjectsPage() {
       display_order: proj.display_order,
       is_featured: proj.is_featured,
       is_published: proj.is_published,
+      meta_title: proj.meta_title || '',
+      meta_description: proj.meta_description || '',
+      og_image: proj.og_image || '',
     })
     setIsModalOpen(true)
   }
@@ -144,6 +159,9 @@ export default function AdminProjectsPage() {
       highlights: formData.highlights.split('\n').map(s => s.trim()).filter(Boolean),
       live_url: formData.live_url.trim() || null,
       github_url: formData.github_url.trim() || null,
+      meta_title: formData.meta_title.trim() || null,
+      meta_description: formData.meta_description.trim() || null,
+      og_image: formData.og_image.trim() || null,
       display_order: Number(formData.display_order) || 0,
       is_featured: formData.is_featured,
       is_published: formData.is_published,
@@ -178,8 +196,11 @@ export default function AdminProjectsPage() {
   }
 
   const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Are you sure you want to delete "${title}"?`)) return
-    const { error } = await supabase.from('projects').delete().eq('id', id)
+    if (!confirm(`Move "${title}" to trash?`)) return
+    const { error } = await supabase
+      .from('projects')
+      .update({ deleted_at: new Date().toISOString(), is_published: false })
+      .eq('id', id)
     if (error) {
       alert(error.message)
     } else {
@@ -201,39 +222,16 @@ export default function AdminProjectsPage() {
   }
 
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-        <div>
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-            Projects &amp; Case Studies
-          </h1>
-          <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-            Manage the selected work displayed on your homepage and project case studies.
-          </p>
-        </div>
-        <button
-          onClick={openAddModal}
-          style={{
-            background: '#d4ff3f',
-            color: '#0e0e0c',
-            border: 'none',
-            padding: '10px 18px',
-            borderRadius: '6px',
-            fontWeight: 700,
-            fontSize: '13.5px',
-            fontFamily: 'Syne, sans-serif',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <Plus size={16} />
-          <span>Add New Project</span>
-        </button>
-      </div>
-
+    <div suppressHydrationWarning>
+      <AdminPageHeader
+        title="Projects & Case Studies"
+        description="Manage selected work, SEO fields, and publish state."
+        actions={
+          <AdminButton variant="primary" onClick={openAddModal}>
+            <Plus size={16} /> Add Project
+          </AdminButton>
+        }
+      />
       {errorMsg && (
         <div style={{ background: 'rgba(255,80,80,0.1)', border: '1px solid rgba(255,80,80,0.3)', color: '#ff7b7b', padding: '12px 16px', borderRadius: '6px', marginBottom: '20px' }}>
           {errorMsg}
@@ -535,6 +533,39 @@ export default function AdminProjectsPage() {
                     style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
                   />
                 </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO TITLE</label>
+                  <input
+                    type="text"
+                    value={formData.meta_title}
+                    onChange={(e) => setFormData({ ...formData, meta_title: e.target.value })}
+                    placeholder="Optional meta title"
+                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>OG IMAGE URL</label>
+                  <input
+                    type="text"
+                    value={formData.og_image}
+                    onChange={(e) => setFormData({ ...formData, og_image: e.target.value })}
+                    placeholder="Optional Open Graph image"
+                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO DESCRIPTION</label>
+                <textarea
+                  rows={2}
+                  value={formData.meta_description}
+                  onChange={(e) => setFormData({ ...formData, meta_description: e.target.value })}
+                  placeholder="Optional meta description"
+                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
+                />
               </div>
 
               <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginTop: '6px' }}>

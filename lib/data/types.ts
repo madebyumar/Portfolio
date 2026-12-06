@@ -34,6 +34,9 @@ export interface Project {
   solution?: string
   display_order?: number
   is_featured?: boolean
+  metaTitle?: string
+  metaDescription?: string
+  ogImage?: string
 }
 
 export interface BlogPost {
@@ -45,4 +48,12 @@ export interface BlogPost {
   img?: string
   read_time?: string
   content?: string
+  metaTitle?: string
+  metaDescription?: string
+  ogImage?: string
+  tags?: string[]
+  /** ISO timestamp the post was first published. */
+  publishedAt?: string
+  /** ISO timestamp of the last content change (falls back to publishedAt). */
+  updatedAt?: string
 }

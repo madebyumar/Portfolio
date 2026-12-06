@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Navbar } from '@/components/portfolio/shared/Navbar'
 import { Footer } from '@/components/portfolio/shared/Footer'
 import { getLiveProfile } from '@/lib/data/portfolio'
+import { getSiteOps } from '@/lib/site-ops'
 import { SEO_KEYWORDS } from '@/lib/seo/keywords'
 
 export const revalidate = 60
@@ -52,7 +53,7 @@ const SERVICES = [
 ]
 
 export default async function HirePage() {
-  const profile = await getLiveProfile()
+  const [profile, siteOps] = await Promise.all([getLiveProfile(), getSiteOps()])
   const email = profile?.email || 'contact@umarshoaib.com'
 
   return (
@@ -121,6 +122,40 @@ export default async function HirePage() {
           >
             LEAVE A MESSAGE
           </Link>
+          {siteOps.bookingUrl ? (
+            <a
+              href={siteOps.bookingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                border: '1px solid var(--line-30)',
+                color: 'var(--ink)',
+                padding: '14px 22px',
+                fontFamily: 'var(--font-mono), monospace',
+                fontSize: '13px',
+                textDecoration: 'none',
+              }}
+            >
+              BOOK A CALL ↗
+            </a>
+          ) : null}
+          {siteOps.cvUrl ? (
+            <a
+              href={siteOps.cvUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                border: '1px solid var(--line-30)',
+                color: 'var(--ink)',
+                padding: '14px 22px',
+                fontFamily: 'var(--font-mono), monospace',
+                fontSize: '13px',
+                textDecoration: 'none',
+              }}
+            >
+              DOWNLOAD CV ↗
+            </a>
+          ) : null}
           <Link
             href="/#projects"
             style={{

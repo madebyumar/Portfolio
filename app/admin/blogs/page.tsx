@@ -16,6 +16,10 @@ interface BlogPost {
   tags: string[]
   cover_img: string | null
   is_published: boolean
+  meta_title?: string | null
+  meta_description?: string | null
+  og_image?: string | null
+  deleted_at?: string | null
 }
 
 export default function AdminBlogsPage() {
@@ -38,6 +42,9 @@ export default function AdminBlogsPage() {
     tags: '',
     cover_img: '',
     is_published: true,
+    meta_title: '',
+    meta_description: '',
+    og_image: '',
   })
 
   const supabase = useMemo(() => createClient(), [])
@@ -47,6 +54,7 @@ export default function AdminBlogsPage() {
     const { data, error } = await supabase
       .from('blogs')
       .select('*')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
 
     if (error) {
@@ -76,6 +84,9 @@ export default function AdminBlogsPage() {
       tags: 'Backend, Engineering',
       cover_img: '',
       is_published: true,
+      meta_title: '',
+      meta_description: '',
+      og_image: '',
     })
     setIsModalOpen(true)
   }
@@ -93,6 +104,9 @@ export default function AdminBlogsPage() {
       tags: (blog.tags || []).join(', '),
       cover_img: blog.cover_img || '',
       is_published: blog.is_published,
+      meta_title: blog.meta_title || '',
+      meta_description: blog.meta_description || '',
+      og_image: blog.og_image || '',
     })
     setIsModalOpen(true)
   }
@@ -113,6 +127,9 @@ export default function AdminBlogsPage() {
       tags: formData.tags.split(',').map(s => s.trim()).filter(Boolean),
       cover_img: formData.cover_img.trim() || null,
       is_published: formData.is_published,
+      meta_title: formData.meta_title.trim() || null,
+      meta_description: formData.meta_description.trim() || null,
+      og_image: formData.og_image.trim() || null,
     }
 
     if (editingBlog) {
@@ -144,13 +161,13 @@ export default function AdminBlogsPage() {
   }
 
   const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Are you sure you want to delete "${title}"?`)) return
-    const { error } = await supabase.from('blogs').delete().eq('id', id)
-    if (error) {
-      alert(error.message)
-    } else {
-      fetchBlogs()
-    }
+    if (!confirm(`Move "${title}" to trash?`)) return
+    const { error } = await supabase
+      .from('blogs')
+      .update({ deleted_at: new Date().toISOString(), is_published: false })
+      .eq('id', id)
+    if (error) alert(error.message)
+    else fetchBlogs()
   }
 
   const togglePublished = async (blog: BlogPost) => {
@@ -453,6 +470,36 @@ export default function AdminBlogsPage() {
                   value={formData.content}
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '12px', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '13px', lineHeight: 1.6 }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO TITLE</label>
+                  <input
+                    type="text"
+                    value={formData.meta_title}
+                    onChange={(e) => setFormData({ ...formData, meta_title: e.target.value })}
+                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>OG IMAGE URL</label>
+                  <input
+                    type="text"
+                    value={formData.og_image}
+                    onChange={(e) => setFormData({ ...formData, og_image: e.target.value })}
+                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO DESCRIPTION</label>
+                <textarea
+                  rows={2}
+                  value={formData.meta_description}
+                  onChange={(e) => setFormData({ ...formData, meta_description: e.target.value })}
+                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
                 />
               </div>
 

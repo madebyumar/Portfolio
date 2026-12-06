@@ -27,7 +27,9 @@ export async function getLiveProjects(): Promise<Project[] | null> {
 
     if (error || !data || data.length === 0) return null
 
-    return data.map((p) => ({
+    return data
+      .filter((p) => !p.deleted_at)
+      .map((p) => ({
       slug: p.slug,
       title: p.title,
       category: p.category,
@@ -42,6 +44,9 @@ export async function getLiveProjects(): Promise<Project[] | null> {
       solution: p.solution,
       display_order: p.display_order,
       is_featured: p.is_featured,
+      metaTitle: p.meta_title || undefined,
+      metaDescription: p.meta_description || undefined,
+      ogImage: p.og_image || undefined,
     }))
   } catch {
     return null
@@ -63,7 +68,9 @@ export async function getLiveBlogs(): Promise<BlogPost[] | null> {
 
     if (error || !data || data.length === 0) return null
 
-    return data.map((b) => ({
+    return data
+      .filter((b) => !b.deleted_at)
+      .map((b) => ({
       slug: b.slug,
       title: b.title,
       tag: b.category,
@@ -72,6 +79,12 @@ export async function getLiveBlogs(): Promise<BlogPost[] | null> {
       img: b.cover_img,
       read_time: b.read_time,
       content: b.content,
+      metaTitle: b.meta_title || undefined,
+      metaDescription: b.meta_description || undefined,
+      ogImage: b.og_image || undefined,
+      tags: Array.isArray(b.tags) ? b.tags : undefined,
+      publishedAt: b.published_at || b.created_at || undefined,
+      updatedAt: b.updated_at || b.published_at || b.created_at || undefined,
     }))
   } catch {
     return null

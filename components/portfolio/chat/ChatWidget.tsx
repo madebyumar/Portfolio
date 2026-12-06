@@ -127,7 +127,15 @@ export function ChatWidget() {
       <button
         type="button"
         aria-label={open ? 'Close chat' : 'Open chat'}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => {
+            const next = !v
+            if (next) {
+              void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('chat_open'))
+            }
+            return next
+          })
+        }}
         className="chat-fab"
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}

@@ -20,19 +20,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!project) return { title: 'Case study not found' }
 
   const description =
+    project.metaDescription ||
     project.blurb ||
     project.problem ||
     `${project.title} — full-stack & AI engineering case study by Umar Shoaib.`
+  const ogImage = project.ogImage || project.img
 
   return {
-    title: project.title,
+    title: project.metaTitle || project.title,
     description,
     alternates: { canonical: `/project/${project.slug}` },
     openGraph: {
-      title: `${project.title} — Case Study`,
+      title: project.metaTitle || `${project.title} — Case Study`,
       description,
       type: 'article',
-      images: project.img ? [{ url: project.img }] : undefined,
+      images: ogImage ? [{ url: ogImage }] : undefined,
     },
   }
 }

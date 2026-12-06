@@ -26,32 +26,73 @@ export default async function AdminDashboardPage() {
   const supabase = await createClient()
 
   // Fetch counts in parallel
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const since5m = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+
   const [
     { count: projectsCount },
     { count: blogsCount },
     { count: messagesCount },
     { count: unreadMessagesCount },
     { count: visitsCount },
+    { count: visitsToday },
+    { count: activeNow },
+    { count: conversionsToday },
     { data: recentMessages },
+    { data: latestVisit },
   ] = await Promise.all([
     supabase.from('projects').select('*', { count: 'exact', head: true }),
     supabase.from('blogs').select('*', { count: 'exact', head: true }),
     supabase.from('contact_messages').select('*', { count: 'exact', head: true }),
     supabase.from('contact_messages').select('*', { count: 'exact', head: true }).eq('is_read', false),
     supabase.from('page_visits').select('*', { count: 'exact', head: true }),
+    supabase.from('page_visits').select('*', { count: 'exact', head: true }).gte('created_at', since24h),
+    supabase.from('page_visits').select('*', { count: 'exact', head: true }).gte('created_at', since5m),
+    supabase.from('analytics_events').select('*', { count: 'exact', head: true }).gte('created_at', since24h),
     supabase.from('contact_messages').select('id, name, email, subject, created_at').order('created_at', { ascending: false }).limit(3),
+    supabase
+      .from('page_visits')
+      .select('path, city, country_code, country_name, created_at')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ])
 
+  const latestLine = latestVisit
+    ? `${latestVisit.city ? `${latestVisit.city}, ` : ''}${latestVisit.country_name || latestVisit.country_code || 'Unknown'} · ${latestVisit.path} · ${new Date(latestVisit.created_at).toLocaleString()}`
+    : 'No visits yet'
+
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      {/* Page Title */}
-      <div style={{ marginBottom: '32px' }}>
+    <div suppressHydrationWarning>
+      <div style={{ marginBottom: '28px' }}>
         <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '32px', margin: '0 0 8px 0', letterSpacing: '-0.02em' }}>
           Portfolio Dashboard
         </h1>
         <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-          Manage content, track visitor countries and sources, and update the site in real time.
+          Content, leads, and visitor intelligence in one place.
         </p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px', marginBottom: '28px' }}>
+        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: 18 }}>
+          <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 11, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase' }}>Visits 24h</div>
+          <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 28, marginTop: 6 }}>{visitsToday ?? 0}</div>
+        </div>
+        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: 18 }}>
+          <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 11, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase' }}>Active now</div>
+          <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 28, marginTop: 6 }}>{activeNow ?? 0}</div>
+        </div>
+        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: 18 }}>
+          <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 11, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase' }}>Conversions 24h</div>
+          <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 28, marginTop: 6 }}>{conversionsToday ?? 0}</div>
+        </div>
+        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: 18 }}>
+          <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 11, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase' }}>Latest visitor</div>
+          <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 12, marginTop: 10, color: 'rgba(255,255,255,0.75)', lineHeight: 1.45 }}>{latestLine}</div>
+          <Link href="/admin/analytics" style={{ display: 'inline-block', marginTop: 10, color: '#d4ff3f', fontFamily: 'IBM Plex Mono, monospace', fontSize: 11.5, textDecoration: 'none' }}>
+            Open analytics →
+          </Link>
+        </div>
       </div>
 
       {/* Metric Cards Grid */}

@@ -1,12 +1,15 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { socialLink } from '../socialLinks'
+import { TurnstileField } from '@/components/portfolio/effects/TurnstileField'
 
 interface ContactSectionProps {
   email?: string
   whatsapp?: string
 }
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
 
 export function ContactSection({
   email = 'contact@umarshoaib.com',
@@ -20,24 +23,34 @@ export function ContactSection({
     message: '',
     company: '',
   })
+  const [turnstileToken, setTurnstileToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [sentSuccess, setSentSuccess] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+
+  const onTurnstile = useCallback((token: string) => setTurnstileToken(token), [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
     setErrorMsg('')
     try {
+      if (TURNSTILE_SITE_KEY && !turnstileToken) {
+        setErrorMsg('Please complete the captcha.')
+        setSubmitting(false)
+        return
+      }
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, turnstileToken }),
       })
       const data = await res.json()
       if (res.ok && data.success) {
         setSentSuccess(true)
         setFormData({ name: '', email: '', subject: '', message: '', company: '' })
+        setTurnstileToken('')
+        void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('contact_submit'))
       } else {
         setErrorMsg(data.error || 'Failed to send message. Please try again.')
       }
@@ -405,6 +418,10 @@ export function ContactSection({
                   }}
                 />
               </div>
+
+              {TURNSTILE_SITE_KEY ? (
+                <TurnstileField siteKey={TURNSTILE_SITE_KEY} onToken={onTurnstile} />
+              ) : null}
 
               <button
                 type="submit"
