@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { Navbar } from '../shared/Navbar'
 import { Footer } from '../shared/Footer'
 import { MediaImage } from '../shared/MediaImage'
-import { renderMarkdown } from '@/lib/markdown'
+import { socialLink } from '../socialLinks'
+import { extractToc, renderMarkdown } from '@/lib/markdown'
 import type { BlogPost, Profile } from '@/lib/data/types'
 
 interface BlogArticleClientProps {
@@ -14,7 +15,26 @@ interface BlogArticleClientProps {
   profile?: Profile
 }
 
+const mono: React.CSSProperties = {
+  fontFamily: 'var(--font-mono), monospace',
+  fontSize: '12px',
+  letterSpacing: '0.08em',
+}
+
+function formatDate(iso?: string): string | undefined {
+  if (!iso) return undefined
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return undefined
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+}
+
 export function BlogArticleClient({ post, related = [], profile }: BlogArticleClientProps) {
+  const toc = extractToc(post.content)
+  const published = formatDate(post.publishedAt) || post.date
+  const updated = formatDate(post.updatedAt)
+  const showUpdated = Boolean(updated && updated !== published)
+  const authorName = profile?.name || 'Umar Shoaib'
+
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
       <Navbar
@@ -32,25 +52,36 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
           boxSizing: 'border-box',
         }}
       >
-        <div style={{ marginBottom: '36px' }}>
-          <Link
-            href="/blog"
+        <nav aria-label="Breadcrumb" style={{ marginBottom: '36px' }}>
+          <ol
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
+              ...mono,
+              listStyle: 'none',
+              padding: 0,
+              margin: 0,
+              display: 'flex',
+              flexWrap: 'wrap',
               gap: '8px',
-              fontFamily: 'var(--font-mono), monospace',
-              fontSize: '12px',
-              letterSpacing: '0.08em',
-              color: 'var(--accent)',
-              borderBottom: '1px solid var(--accent)',
-              paddingBottom: '4px',
-              textDecoration: 'none',
+              color: 'var(--ink-50)',
             }}
           >
-            ← ALL ARTICLES
-          </Link>
-        </div>
+            <li>
+              <Link href="/" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+                HOME
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li>
+              <Link href="/blog" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+                BLOG
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {post.title.toUpperCase()}
+            </li>
+          </ol>
+        </nav>
 
         <div
           style={{
@@ -65,7 +96,17 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
             marginBottom: '20px',
           }}
         >
-          <span>{post.date || ''}</span>
+          <span>
+            {post.publishedAt ? <time dateTime={post.publishedAt}>{published}</time> : published || ''}
+          </span>
+          {showUpdated && post.updatedAt && (
+            <>
+              <span>·</span>
+              <span>
+                UPDATED <time dateTime={post.updatedAt}>{updated}</time>
+              </span>
+            </>
+          )}
           <span>·</span>
           <span style={{ color: 'var(--accent)' }}>{post.read_time || '5 MIN READ'}</span>
           <span>·</span>
@@ -85,6 +126,14 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
         >
           {post.title}
         </h1>
+
+        <p style={{ ...mono, margin: '0 0 28px', color: 'var(--ink-60)' }}>
+          BY{' '}
+          <Link href="/" rel="author" style={{ color: 'var(--ink)', textDecoration: 'none', fontWeight: 600 }}>
+            {authorName.toUpperCase()}
+          </Link>
+          {profile?.role ? ` · ${profile.role.toUpperCase()}` : ' · FULL-STACK & AI ENGINEER'}
+        </p>
 
         {post.excerpt && (
           <div
@@ -125,6 +174,29 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
           </div>
         )}
 
+        {toc.length >= 3 && (
+          <nav
+            aria-label="Table of contents"
+            style={{
+              margin: '0 0 48px',
+              padding: '22px 26px',
+              border: '1px solid var(--line-20)',
+              background: 'var(--card)',
+            }}
+          >
+            <p style={{ ...mono, margin: '0 0 12px', color: 'var(--accent)' }}>IN THIS ARTICLE</p>
+            <ol style={{ margin: 0, paddingLeft: '20px', display: 'grid', gap: '6px', fontSize: '15px', lineHeight: 1.5 }}>
+              {toc.map((item) => (
+                <li key={item.id}>
+                  <a href={`#${item.id}`} style={{ color: 'var(--ink-80)', textDecoration: 'none' }}>
+                    {item.text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+
         <div
           className="article-body"
           style={{
@@ -137,10 +209,50 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
           }}
         />
 
+        <section
+          aria-label="About the author"
+          style={{
+            marginTop: '64px',
+            padding: '28px 32px',
+            border: '1px solid var(--line-20)',
+            display: 'flex',
+            gap: '24px',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ position: 'relative', width: '72px', height: '72px', flexShrink: 0, overflow: 'hidden', borderRadius: '50%' }}>
+            <MediaImage src="/uploads/portrait.jpeg" alt={`${authorName}, author`} fill sizes="72px" style={{ objectFit: 'cover' }} />
+          </div>
+          <div style={{ flex: '1 1 260px' }}>
+            <p style={{ ...mono, margin: '0 0 6px', color: 'var(--accent)' }}>ABOUT THE AUTHOR</p>
+            <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: '18px', color: 'var(--ink)' }}>
+              <Link href="/" rel="author" style={{ color: 'inherit', textDecoration: 'none' }}>
+                {authorName}
+              </Link>
+            </p>
+            <p style={{ margin: '0 0 12px', color: 'var(--ink-72)', lineHeight: 1.7, fontSize: '15px' }}>
+              {profile?.bio ||
+                'Freelance full-stack and AI software engineer based in Pakistan, building Laravel, MERN and Python/AI systems for clients worldwide.'}
+            </p>
+            <p style={{ ...mono, margin: 0, display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+              <a href={socialLink('github', profile?.github)} rel="me noopener noreferrer" target="_blank" style={{ color: 'var(--ink-60)' }}>
+                GITHUB ↗
+              </a>
+              <a href={socialLink('linkedin', profile?.linkedin)} rel="me noopener noreferrer" target="_blank" style={{ color: 'var(--ink-60)' }}>
+                LINKEDIN ↗
+              </a>
+              <Link href="/hire" style={{ color: 'var(--ink-60)' }}>
+                HIRE ME →
+              </Link>
+            </p>
+          </div>
+        </section>
+
         <aside
           aria-label="Work with Umar"
           style={{
-            marginTop: '64px',
+            marginTop: '24px',
             padding: '28px 32px',
             border: '1px solid var(--line-20)',
             background: 'var(--card)',

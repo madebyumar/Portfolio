@@ -24,7 +24,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = post.metaTitle || post.title
   const description =
     post.metaDescription || post.excerpt || `${post.title} — technical writing by Umar Shoaib.`
-  const ogImage = post.ogImage || post.img
   const path = `/blog/${post.slug}`
 
   return {
@@ -45,13 +44,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       modifiedTime: post.updatedAt,
       authors: ['Umar Shoaib'],
       tags: post.tags,
-      images: ogImage ? [{ url: ogImage, alt: post.title }] : undefined,
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: ogImage ? [ogImage] : undefined,
     },
   }
 }

@@ -6,15 +6,17 @@ import { socialLink } from '../socialLinks'
 import { Navbar } from '../shared/Navbar'
 import { Footer } from '../shared/Footer'
 import { MediaImage } from '../shared/MediaImage'
-import type { Profile, Project } from '@/lib/data/types'
+import type { BlogPost, Profile, Project } from '@/lib/data/types'
 
 interface ProjectPageClientProps {
   projects: Project[]
   slug: string
   profile?: Profile
+  /** Blog posts on the same technologies, for topical internal links. */
+  relatedPosts?: Pick<BlogPost, 'slug' | 'title' | 'excerpt'>[]
 }
 
-export function ProjectPageClient({ projects, slug, profile }: ProjectPageClientProps) {
+export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }: ProjectPageClientProps) {
   const project = projects.find((x) => x.slug === slug) || projects[0]
   const others = projects.filter((x) => x.slug !== project.slug).slice(0, 3)
 
@@ -444,6 +446,42 @@ export function ProjectPageClient({ projects, slug, profile }: ProjectPageClient
               })}
             </div>
           </section>
+        )}
+
+        {relatedPosts.length > 0 && (
+          <nav
+            aria-label="Related articles"
+            style={{ maxWidth: '1100px', margin: '0 auto', padding: '64px 40px 96px', boxSizing: 'border-box' }}
+          >
+            <h2
+              style={{
+                margin: '0 0 20px',
+                fontFamily: 'var(--font-display), sans-serif',
+                fontWeight: 800,
+                fontSize: 'clamp(22px, 3vw, 30px)',
+                textTransform: 'uppercase',
+              }}
+            >
+              Related articles
+            </h2>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '16px' }}>
+              {relatedPosts.map((r) => (
+                <li key={r.slug} style={{ borderBottom: '1px solid var(--line)', paddingBottom: '16px' }}>
+                  <Link
+                    href={`/blog/${r.slug}`}
+                    style={{ color: 'var(--ink)', textDecoration: 'none', fontWeight: 600, fontSize: '17px' }}
+                  >
+                    {r.title}
+                  </Link>
+                  {r.excerpt && (
+                    <p style={{ margin: '6px 0 0', color: 'var(--ink-60)', fontSize: '14.5px', lineHeight: 1.6 }}>
+                      {r.excerpt}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
         )}
       </article>
 

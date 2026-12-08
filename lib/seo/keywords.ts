@@ -39,7 +39,7 @@ export const SEO_KEYWORDS = [
 ] as const
 
 export const SEO_DESCRIPTION =
-  'Hire Umar Shoaib — software engineer & full-stack / AI developer. Laravel, MERN, Python, OpenAI, and computer vision. Available for freelance web apps, APIs, and AI systems. Based in Pakistan, working worldwide.'
+  'Freelance full-stack and AI engineer in Pakistan, working worldwide: Laravel and MERN web apps, REST APIs, OpenAI chatbots and computer vision.'
 
 export const SEO_TITLE =
   'Umar Shoaib | Hire Full-Stack & AI Software Engineer'

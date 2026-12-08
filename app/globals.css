@@ -143,6 +143,32 @@ body {
   color: var(--ink-85);
 }
 
+.article-body .md-table {
+  margin: 0 0 24px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.article-body th,
+.article-body td {
+  padding: 10px 14px;
+  border: 1px solid var(--line-18);
+  text-align: left;
+  vertical-align: top;
+}
+
+.article-body th {
+  background: var(--card);
+  font-weight: 600;
+}
+
 .article-body :not(pre) > code {
   padding: 1px 5px;
   background: var(--card);
@@ -592,6 +618,12 @@ body::after {
   transform: rotate(15deg) scale(1.08);
 }
 
+/* Cookie banner: sits above the chat button on phones so "Accept" is never covered. */
+.consent-banner { bottom: 16px; }
+@media (max-width: 640px) {
+  .consent-banner { bottom: 90px; }
+}
+
 /* --- Portfolio chatbot widget --- */
 .chat-fab {
   position: fixed;
@@ -778,5 +810,13 @@ body::after {
     left: 12px;
     width: auto;
     bottom: 78px;
+  }
+}
+
+/* Footer has 5 columns (brand, services, sitemap, elsewhere, contact): wrap to 3 on mid-size screens. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .footer-grid-responsive {
+    grid-template-columns: repeat(3, 1fr) !important;
+    row-gap: 40px !important;
   }
 }

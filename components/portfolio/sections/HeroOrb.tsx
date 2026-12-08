@@ -181,6 +181,7 @@ export function HeroOrb() {
     <canvas
       ref={canvasRef}
       id="hero-orb-canvas"
+      aria-hidden="true"
       className="hero-orb-canvas"
       style={{
         position: 'absolute',

@@ -13,6 +13,7 @@ import { ChatWidget } from '@/components/portfolio/chat/ChatWidget'
 import { getSiteUrl } from '@/lib/env'
 import { getSiteOps } from '@/lib/site-ops'
 import { SEO_DESCRIPTION, SEO_KEYWORDS, SEO_TITLE } from '@/lib/seo/keywords'
+import { SERVICE_LINKS } from '@/lib/service-links'
 import { getLiveThemePaletteId } from '@/lib/data/portfolio'
 import { buildPaletteCSS, getPalette } from '@/lib/theme/palettes'
 
@@ -37,6 +38,8 @@ const plexMono = IBM_Plex_Mono({
   weight: ['400', '500'],
   variable: '--font-mono',
   display: 'swap',
+  // Mono is only used for small labels; skip the preload so headline/body fonts load first.
+  preload: false,
 })
 
 const siteUrl = getSiteUrl()
@@ -146,7 +149,7 @@ const jsonLd = {
       url: `${siteUrl}/hire`,
       image: `${siteUrl}/uploads/portrait.jpeg`,
       description:
-        'Hire a full-stack and AI software engineer for web apps, APIs, Laravel/MERN projects, and OpenAI integrations.',
+        'Full-stack and AI software development led by Umar Shoaib with a team of developers, UI/UX designers and QA engineers: web and app development, frontend, backend, testing, AI chatbots and automation.',
       provider: { '@id': `${siteUrl}/#person` },
       areaServed: ['Worldwide', 'Pakistan', 'United Kingdom', 'United States', 'UAE'],
       serviceType: [
@@ -155,8 +158,27 @@ const jsonLd = {
         'Hire Laravel developer',
         'Hire web developer',
         'Hire app developer',
+        'Full stack development services',
+        'Frontend development services',
+        'Backend development services',
+        'UI/UX design services',
+        'Software testing and QA services',
         'Freelance software engineer',
       ],
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: 'Software development services',
+        url: `${siteUrl}/services`,
+        itemListElement: SERVICE_LINKS.map((sv) => ({
+          '@type': 'Offer',
+          itemOffered: {
+            '@type': 'Service',
+            '@id': `${siteUrl}/services/${sv.slug}#service`,
+            name: sv.name,
+            url: `${siteUrl}/services/${sv.slug}`,
+          },
+        })),
+      },
       availableChannel: {
         '@type': 'ServiceChannel',
         serviceUrl: `${siteUrl}/hire`,

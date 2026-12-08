@@ -3,7 +3,8 @@ import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Terms',
-  description: 'Terms for using umarshoaib.com.',
+  description:
+    'Terms of use for umarshoaib.com, the portfolio of Umar Shoaib: how site content, the contact form and chat may be used, and how project work is agreed.',
   alternates: { canonical: '/terms' },
 }
 

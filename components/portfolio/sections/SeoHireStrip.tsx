@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-/** Crawlable SEO copy for hire intent — visible, natural, not keyword spam. */
+/** Crawlable hire-intent copy with contextual internal links: visible, natural, not keyword lists. */
 export function SeoHireStrip() {
   return (
     <section
@@ -48,12 +48,23 @@ export function SeoHireStrip() {
           maxWidth: '720px',
         }}
       >
-        Common searches I serve: hire Laravel developer, hire MERN developer, hire backend developer,
-        hire AI engineer Pakistan, freelance software engineer for hire, and hire web / app developer
-        for production APIs and platforms.
+        With my team of developers, designers and QA engineers I offer{' '}
+        <Link href="/services/full-stack-development">full-stack development</Link>,{' '}
+        <Link href="/services/frontend-development">frontend</Link> and{' '}
+        <Link href="/services/backend-development">backend development</Link>,{' '}
+        <Link href="/services/ui-ux-design">UI/UX design</Link>,{' '}
+        <Link href="/services/software-testing-qa">software testing</Link>,{' '}
+        <Link href="/services/web-development">web development</Link>,{' '}
+        <Link href="/services/app-development">app development</Link>,{' '}
+        <Link href="/services/ai-chatbot-development">AI chatbot development</Link>,{' '}
+        <Link href="/services/ai-automation">AI automation</Link>,{' '}
+        <Link href="/services/laravel-development">Laravel development</Link>,{' '}
+        <Link href="/services/mern-stack-development">MERN stack development</Link> and{' '}
+        <Link href="/services/computer-vision-development">computer vision</Link>. Hiring for the first
+        time? Read <Link href="/blog/how-to-hire-an-ai-engineer">how to hire an AI engineer</Link>.
       </p>
       <Link
-        href="/hire"
+        href="/services"
         style={{
           display: 'inline-block',
           background: 'var(--accent)',
@@ -66,7 +77,7 @@ export function SeoHireStrip() {
           fontWeight: 600,
         }}
       >
-        HIRE ME — VIEW SERVICES ↗
+        VIEW ALL SERVICES ↗
       </Link>
     </section>
   )

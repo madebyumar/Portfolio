@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { socialLink } from '../socialLinks'
+import { SERVICE_LINKS } from '@/lib/service-links'
 
 interface FooterProps {
   name?: string
@@ -59,7 +60,7 @@ export function Footer({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '1.4fr 1fr 1fr 1fr',
+          gridTemplateColumns: '1.4fr 1.1fr 1fr 1fr 1fr',
           gap: '40px',
           padding: '64px 40px',
           borderBottom: '1px solid var(--line)',
@@ -107,6 +108,25 @@ export function Footer({
           </span>
         </div>
 
+        <nav
+          aria-label="Services"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '13px',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '12px',
+            letterSpacing: '0.06em',
+          }}
+        >
+          <span style={{ color: 'var(--ink-45)', marginBottom: '6px' }}>SERVICES</span>
+          {SERVICE_LINKS.map((s) => (
+            <Link key={s.slug} href={`/services/${s.slug}`} style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
+              {s.name.toUpperCase()}
+            </Link>
+          ))}
+        </nav>
+
         <div
           style={{
             display: 'flex',
@@ -118,8 +138,8 @@ export function Footer({
           }}
         >
           <span style={{ color: 'var(--ink-45)', marginBottom: '6px' }}>SITEMAP</span>
-          <Link href="/#services" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
-            WHAT I DO
+          <Link href="/services" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
+            SERVICES
           </Link>
           <Link href="/#projects" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
             WORK

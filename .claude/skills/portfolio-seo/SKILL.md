@@ -1,5 +1,5 @@
 ---
-name: seo
+name: portfolio-seo
 description: Audit and improve SEO for this Next.js 16 (App Router) portfolio — metadata, Open Graph/Twitter cards, canonical URLs, JSON-LD structured data, sitemap, robots, RSS, Core Web Vitals and on-page content. Use when the user asks about SEO, search ranking, Google indexing, meta tags, OG images/social previews, structured data/schema, sitemap or robots, or when adding a new public page, blog post or project route.
 ---
 

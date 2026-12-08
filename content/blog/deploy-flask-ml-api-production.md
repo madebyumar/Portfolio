@@ -11,6 +11,8 @@ cover_img: /images/blog/deploy-flask-ml-api-production.svg
 ---
 A model that works in a Jupyter notebook is not a product. To use it from a website, mobile app or a backend like Laravel, you need an API that's fast, safe and stays up. This is the setup I use to ship Python models behind a Flask API.
 
+In short, to deploy a machine learning model with Flask: load the model once at startup, validate every input, serve it with Gunicorn (never the dev server), Dockerize the Flask ML API, put Nginx and HTTPS in front, require an API key, and add health checks, versioning and monitoring. The same steps apply to scikit-learn, XGBoost and PyTorch models, and most of them to FastAPI too.
+
 ## 1. Structure the project
 
 ```text
@@ -71,6 +73,37 @@ def predict():
 
 Key points: validate input strictly (bad input should be a `422`, never a `500`), return JSON errors, and expose a cheap `/health` endpoint for load balancers.
 
+### Serve a PyTorch model as a REST API
+
+Deep learning models follow the same rule: load once, then switch to inference mode. In a PyTorch version of `app.py`, save only the weights (`state_dict`) and rebuild the model class at startup instead of calling `joblib.load`:
+
+```python
+import torch
+from model_def import Net  # your model class
+
+torch.set_num_threads(1)  # one thread per Gunicorn worker avoids CPU oversubscription
+
+MODEL = Net()
+MODEL.load_state_dict(torch.load("model/weights.pt", map_location="cpu", weights_only=True))
+MODEL.eval()
+
+
+@app.post("/predict-tensor")
+def predict_tensor():
+    features = (request.get_json(silent=True) or {}).get("features")
+    if not isinstance(features, list) or len(features) != N_FEATURES:
+        return jsonify(error=f"'features' must be a list of {N_FEATURES} numbers"), 422
+
+    x = torch.tensor([features], dtype=torch.float32)
+    with torch.inference_mode():
+        probs = torch.softmax(MODEL(x), dim=1)[0]
+
+    label = int(probs.argmax())
+    return jsonify(label=label, confidence=round(float(probs[label]), 4))
+```
+
+`weights_only=True` refuses to unpickle arbitrary objects, which closes the code-execution risk of loading untrusted files. For computer vision models such as YOLO, the input is an uploaded image instead of a feature list; the [YOLO custom training guide](/blog/train-yolo-custom-dataset-ultralytics) ends with exactly that export-and-serve step.
+
 ## 3. Never use the Flask dev server in production
 
 `flask run` is single-threaded and not hardened. Use Gunicorn:
@@ -84,7 +117,7 @@ gunicorn app:app --workers 2 --bind 0.0.0.0:8000 --timeout 120 --preload
 - `--preload` loads the app (and model) before forking, so workers share memory pages on Linux.
 - `--timeout`: raise it if inference is slow, but slow inference is usually a sign to use a queue (below).
 
-## 4. Containerize with Docker
+## 4. Dockerize the Flask ML API
 
 ```dockerfile
 FROM python:3.12-slim
@@ -111,7 +144,7 @@ docker run -d -p 8000:8000 -e API_KEY=change-me --restart unless-stopped ml-api
 
 The image now runs identically on your laptop, a VPS, or a container platform (Render, Railway, Fly.io, Google Cloud Run, AWS ECS).
 
-## 5. Put Nginx (or a managed proxy) in front
+## 5. Flask, Gunicorn and Nginx in production
 
 On a VPS, terminate HTTPS and limit request size with Nginx:
 
@@ -158,13 +191,76 @@ $label = $response->throw()->json('label');
 
 This is how I connect Python models — including [YOLO object detection](/blog/yolo-object-detection-guide) — to Laravel and MERN products. More on API design in [Laravel REST API best practices](/blog/laravel-rest-api-best-practices).
 
-## 9. Monitor it
+## 9. Health checks and model versioning
 
-- Log every request with latency and the predicted label (not raw personal data).
+Split health into two endpoints:
+
+- **Liveness** (`/health`): the process is up. Cheap, no model call.
+- **Readiness** (`/ready`): the model is loaded and a tiny dummy prediction succeeds. Load balancers and Kubernetes should only send traffic once this passes.
+
+```python
+MODEL_VERSION = os.environ.get("MODEL_VERSION", "dev")
+
+@app.get("/ready")
+def ready():
+    try:
+        MODEL.predict_proba(np.zeros((1, N_FEATURES)))
+    except Exception:
+        return jsonify(status="not ready"), 503
+    return {"status": "ready", "model_version": MODEL_VERSION}
+```
+
+Treat models like releases: store each trained artifact under a version (`models/2026-11-churn-v3/model.joblib`), pass the path and version in environment variables, and include `model_version` in every prediction response and log line. When a new model misbehaves, rolling back is a config change, and you can always tell which model produced which prediction. For Docker, add a `HEALTHCHECK` that calls `/health` with Python's `urllib`, since slim images don't include `curl`.
+
+## 10. Load test before launch
+
+Measure how many requests per second one container handles before real users find out. [Locust](https://locust.io/) lets you write the test in Python:
+
+```python
+# locustfile.py
+from locust import HttpUser, task, between
+
+class ApiUser(HttpUser):
+    wait_time = between(0.5, 2)
+
+    @task
+    def predict(self):
+        self.client.post(
+            "/predict",
+            json={"features": [0.1] * 8},
+            headers={"X-API-Key": "change-me"},
+        )
+```
+
+Run `locust -f locustfile.py --host http://localhost:8000`, ramp up users, and watch p95 latency, error rate and memory. Change one thing at a time (workers, threads, instance size) and re-run.
+
+## 11. Monitor it
+
+- Log every request with latency, model version and the predicted label (not raw personal data).
 - Track error rates and p95 latency; alert on spikes.
 - Watch the distribution of inputs and predictions over time — model drift shows up there before users complain.
 
-## Frequently asked questions
+## Flask vs FastAPI for ML
+
+FastAPI is a strong alternative: Pydantic validates request bodies for you, you get interactive OpenAPI docs at `/docs`, and async endpoints suit I/O-heavy work such as calling an LLM API. Run it with Uvicorn workers (or Gunicorn managing Uvicorn workers) behind the same Nginx and Docker setup shown here. Flask stays simpler, has a huge ecosystem, and is perfectly good for synchronous, CPU-bound inference. For LLM-backed APIs that stream tokens, I usually reach for FastAPI; the [Python LLM chatbot tutorial](/blog/python-llm-chatbot-tutorial) shows a streaming FastAPI endpoint, and the [RAG chatbot tutorial](/blog/rag-chatbot-python-langchain-openai) deploys one as an API.
+
+## FAQ
+
+### How do I deploy a Flask app to production?
+
+Run it under Gunicorn with several workers, put Nginx (or a managed platform's proxy) in front for HTTPS and request limits, package it in a Docker image with pinned dependencies, and add health checks, logging and monitoring. Never expose the built-in development server.
+
+### Is Flask good for ML model serving?
+
+Yes, for most teams. Flask is lightweight, well understood and easy to wrap around a model. At very high scale or for GPU-heavy models, dedicated inference servers such as NVIDIA Triton can be more efficient, but a well-configured Flask API covers a lot of ground.
+
+### Why not use the Flask dev server in production?
+
+`flask run` is built for local development: it isn't designed for concurrency, performance or security hardening, and the debugger must never be reachable from the internet. Gunicorn manages multiple worker processes, restarts crashed workers and handles timeouts.
+
+### How do I load a model once at startup?
+
+Load it at module level (outside any route function), so it happens when the worker starts. With Gunicorn's `--preload`, the model loads once before workers fork, and on Linux the workers share those memory pages until they modify them.
 
 ### Flask or FastAPI for ML APIs?
 

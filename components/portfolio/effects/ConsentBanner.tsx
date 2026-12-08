@@ -14,11 +14,13 @@ export function ConsentBanner() {
 
   return (
     <div
+      className="consent-banner"
+      role="region"
+      aria-label="Cookie consent"
       style={{
         position: 'fixed',
         left: 16,
         right: 16,
-        bottom: 16,
         zIndex: 80,
         maxWidth: 560,
         margin: '0 auto',

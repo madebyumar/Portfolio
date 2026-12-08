@@ -148,8 +148,8 @@ export function Navbar({
           }}
           className="portfolio-nav-links"
         >
-          <Link href="/#services" className="nav-link">
-            WHAT I DO
+          <Link href="/services" className="nav-link">
+            SERVICES
           </Link>
           <Link href="/#projects" className="nav-link">
             WORK
@@ -236,7 +236,7 @@ export function Navbar({
         </div>
         {menuOpen && (
           <div id="portfolio-mobile-menu" className="portfolio-mobile-menu">
-            <Link href="/#services" onClick={() => setMenuOpen(false)}>WHAT I DO <span aria-hidden="true">↗</span></Link>
+            <Link href="/services" onClick={() => setMenuOpen(false)}>SERVICES <span aria-hidden="true">↗</span></Link>
             <Link href="/#projects" onClick={() => setMenuOpen(false)}>WORK <span aria-hidden="true">↗</span></Link>
             <Link href="/#skills" onClick={() => setMenuOpen(false)}>SKILLS <span aria-hidden="true">↗</span></Link>
             <Link href="/#experience" onClick={() => setMenuOpen(false)}>EXPERIENCE <span aria-hidden="true">↗</span></Link>

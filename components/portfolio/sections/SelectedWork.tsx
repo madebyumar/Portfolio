@@ -220,7 +220,8 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
           ref={previewImgRef}
           id="hover-preview-img"
           src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
-          alt="Project Preview"
+          alt=""
+          aria-hidden="true"
           style={{
             width: '420px',
             height: '270px',

@@ -3,7 +3,8 @@ import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'How umarshoaib.com handles analytics and contact data.',
+  description:
+    'Privacy policy for umarshoaib.com: what analytics, contact-form and chat data is collected with your consent, how it is used, and how to contact me.',
   alternates: { canonical: '/privacy' },
 }
 

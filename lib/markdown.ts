@@ -4,14 +4,14 @@
  * Supported: fenced code blocks, inline code, ## / ### / #### headings (a single `#`
  * is demoted to <h2> because the page already renders the post title as <h1>),
  * **bold**, *italic*, links (absolute https or site-relative "/path"), "- " bullet
- * lists, "1. " numbered lists, and "> " blockquotes.
+ * lists, "1. " numbered lists, "> " blockquotes and GFM pipe tables.
  */
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
   return text
     .toLowerCase()
     .replace(/<[^>]+>/g, '')
@@ -36,6 +36,34 @@ function inline(text: string, codes: string[]): string {
   out = out.replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?!\w)/g, '$1<em>$2</em>')
   return out
 }
+
+/** Split a GFM table row on unescaped pipes outside inline code. */
+function splitRow(line: string): string[] {
+  const cells: string[] = []
+  let cur = ''
+  let inCode = false
+  const body = line.trim().replace(/^\|/, '').replace(/\|$/, '')
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]
+    if (ch === '\\' && body[i + 1] === '|') {
+      cur += '|'
+      i++
+    } else if (ch === '`') {
+      inCode = !inCode
+      cur += ch
+    } else if (ch === '|' && !inCode) {
+      cells.push(cur.trim())
+      cur = ''
+    } else {
+      cur += ch
+    }
+  }
+  cells.push(cur.trim())
+  return cells
+}
+
+// Delimiter row: "|---|:-:|", "--- | ---", or a single "| --- |" column.
+const TABLE_SEP = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?$|^\|\s*:?-+:?\s*\|$/
 
 export function renderMarkdown(md?: string): string {
   if (!md) return ''
@@ -98,6 +126,25 @@ export function renderMarkdown(md?: string): string {
         html.push(`<${tag}>${items.join('')}</${tag}>`)
         continue
       }
+      if (line.includes('|') && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1].trim())) {
+        flushPara()
+        const align = splitRow(lines[i + 1]).map((c) =>
+          c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : ''
+        )
+        const cell = (tag: 'th' | 'td', text: string, n: number) =>
+          `<${tag}${align[n] ? ` style="text-align:${align[n]}"` : ''}>${inline(text, codes)}</${tag}>`
+        const head = splitRow(line).map((c, n) => cell('th', c, n)).join('')
+        i += 2
+        const rows: string[] = []
+        while (i < lines.length && lines[i].trim().includes('|')) {
+          rows.push(`<tr>${splitRow(lines[i]).map((c, n) => cell('td', c, n)).join('')}</tr>`)
+          i++
+        }
+        html.push(
+          `<div class="md-table"><table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+        )
+        continue
+      }
       if (/^&gt;\s?/.test(line)) {
         flushPara()
         const quote: string[] = []
@@ -117,4 +164,78 @@ export function renderMarkdown(md?: string): string {
   return html
     .join('\n')
     .replace(/\u0000(\d+)\u0000/g, (_m, n: string) => codes[Number(n)])
+}
+
+/** Drop fenced code so heading/FAQ scans never match lines inside code blocks. */
+function withoutCode(md: string): string {
+  return md.replace(/\r\n/g, '\n').replace(/```[\s\S]*?```/g, '')
+}
+
+/** Plain text from inline markdown (links keep their label). */
+export function markdownToText(md: string): string {
+  return md
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/^[-*]\s+|^\d+\.\s+|^>\s?/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export interface TocItem {
+  id: string
+  text: string
+}
+
+/** H2 outline for an on-page table of contents. Ids match renderMarkdown's heading ids. */
+export function extractToc(md?: string): TocItem[] {
+  if (!md) return []
+  return withoutCode(md)
+    .split('\n')
+    .map((l) => l.trim().match(/^#{1,2}\s+(.*)$/))
+    .filter((m): m is RegExpMatchArray => Boolean(m))
+    .map((m) => ({ id: slugify(escapeHtml(m[1])), text: markdownToText(m[1]) }))
+}
+
+export interface FaqItem {
+  question: string
+  answer: string
+}
+
+/**
+ * Question/answer pairs from a visible "## FAQ" (or "Frequently asked questions") section:
+ * each "### Question" heading followed by the first block of answer text (up to the next
+ * blank line), so a closing call-to-action after the FAQ never leaks into the last answer.
+ */
+export function extractFaq(md?: string): FaqItem[] {
+  if (!md) return []
+  const lines = withoutCode(md).split('\n')
+  const start = lines.findIndex((l) => /^##\s+(faq|faqs|frequently asked questions)\b/i.test(l.trim()))
+  if (start < 0) return []
+
+  const items: FaqItem[] = []
+  let question = ''
+  let answer: string[] = []
+  let closed = false
+  const push = () => {
+    const text = markdownToText(answer.join('\n'))
+    if (question && text) items.push({ question: markdownToText(question), answer: text })
+  }
+  for (const raw of lines.slice(start + 1)) {
+    const line = raw.trim()
+    if (/^##\s/.test(line)) break
+    const q = line.match(/^###\s+(.*)$/)
+    if (q) {
+      push()
+      question = q[1]
+      answer = []
+      closed = false
+    } else if (question && !closed) {
+      if (!line) closed = answer.length > 0
+      else answer.push(line)
+    }
+  }
+  push()
+  return items
 }

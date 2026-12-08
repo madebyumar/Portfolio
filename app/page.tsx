@@ -24,6 +24,8 @@ import { SeoHireStrip } from '@/components/portfolio/sections/SeoHireStrip'
 import { Footer } from '@/components/portfolio/shared/Footer'
 import { SplashScreen } from '@/components/portfolio/effects/SplashScreen'
 import { SEO_DESCRIPTION, SEO_KEYWORDS, SEO_TITLE } from '@/lib/seo/keywords'
+import { getSiteUrl } from '@/lib/env'
+import { jsonLdString, profilePageJsonLd } from '@/lib/seo/jsonld'
 
 export const revalidate = 60
 
@@ -58,6 +60,10 @@ export default async function HomePage() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(profilePageJsonLd(getSiteUrl())) }}
+      />
       <SplashScreen />
       <Navbar name={liveProfile?.name} timezone={liveProfile?.timezone} ianaTimezone={liveProfile?.ianaTimezone} />
       <main id="main-content">
