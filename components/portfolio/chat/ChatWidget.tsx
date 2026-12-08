@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { MessageCircle, Send, X, Bot, Loader2 } from 'lucide-react'
 import type { PublicChatbotConfig } from '@/lib/chatbot/types'
+import { renderMarkdown } from '@/lib/markdown'
 
 interface UiMessage {
   role: 'user' | 'assistant'
@@ -23,13 +24,24 @@ function getOrCreateSessionId(): string {
   return id
 }
 
+const FALLBACK_ERROR = 'Sorry, I could not answer just now. Please try again, or use the contact form.'
+
+/** Read a JSON body without throwing when the host returns an HTML/text error page. */
+async function readJson<T>(res: Response): Promise<T | null> {
+  const raw = await res.text()
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
 export function ChatWidget() {
   const pathname = usePathname()
   const [config, setConfig] = useState<PublicChatbotConfig | null>(null)
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<UiMessage[]>([])
   const listRef = useRef<HTMLDivElement>(null)
@@ -78,7 +90,6 @@ export function ChatWidget() {
     setMessages(nextMessages)
     setInput('')
     setBusy(true)
-    setError(null)
 
     try {
       const history = nextMessages
@@ -92,31 +103,29 @@ export function ChatWidget() {
           messages: history,
           sessionId,
           conversationId,
+          pagePath: pathname || '/',
         }),
+        signal: AbortSignal.timeout(45_000),
       })
 
-      const data = (await res.json()) as {
+      const data = await readJson<{
         reply?: string
         conversationId?: string
         error?: string
-      }
+      }>(res)
 
-      if (!res.ok || !data.reply) {
-        throw new Error(data.error || 'Chat failed')
+      if (!res.ok || !data?.reply) {
+        throw new Error(data?.error || FALLBACK_ERROR)
       }
 
       if (data.conversationId) setConversationId(data.conversationId)
       setMessages((prev) => [...prev, { role: 'assistant', content: data.reply as string }])
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to reply right now.'
-      setError(message)
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: 'Sorry — I hit a snag. Please try again or use the contact form.',
-        },
-      ])
+      const message =
+        err instanceof Error && err.name !== 'TimeoutError' && err.name !== 'TypeError'
+          ? err.message
+          : FALLBACK_ERROR
+      setMessages((prev) => [...prev, { role: 'assistant', content: message }])
     } finally {
       setBusy(false)
     }
@@ -157,10 +166,17 @@ export function ChatWidget() {
             {messages.map((msg, idx) => (
               <div
                 key={`${msg.role}-${idx}`}
-                className={`chat-bubble ${msg.role === 'user' ? 'chat-bubble--user' : 'chat-bubble--bot'}`}
-              >
-                {msg.content}
-              </div>
+                onClick={(e) => {
+                  // Site links inside a reply: close the panel on mobile-sized screens so the page is visible.
+                  const link = (e.target as HTMLElement).closest('a')
+                  if (link?.getAttribute('href')?.startsWith('/') && window.innerWidth < 640) setOpen(false)
+                }}
+                className={`chat-bubble ${msg.role === 'user' ? 'chat-bubble--user' : 'chat-bubble--bot chat-md'}`}
+                {...(msg.role === 'assistant'
+                  ? // renderMarkdown escapes HTML first and only emits a small safe subset.
+                    { dangerouslySetInnerHTML: { __html: renderMarkdown(msg.content) } }
+                  : { children: msg.content })}
+              />
             ))}
             {busy && (
               <div className="chat-bubble chat-bubble--bot chat-bubble--typing">
@@ -179,8 +195,6 @@ export function ChatWidget() {
               ))}
             </div>
           )}
-
-          {error && <div className="chat-error">{error}</div>}
 
           <form
             className="chat-input"

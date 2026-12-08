@@ -28,6 +28,19 @@ export interface PublicChatbotConfig {
   suggestedQuestions: string[]
 }
 
+/** Groq model ids that Groq has shut down; saved settings using them get the current default. */
+const RETIRED_GROQ_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+  'llama3-70b-8192',
+  'llama3-8b-8192',
+  'mixtral-8x7b-32768',
+  'gemma2-9b-it',
+  'qwen-qwq-32b',
+  'qwen-2.5-32b',
+  'deepseek-r1-distill-llama-70b',
+]
+
 export const DEFAULT_CHATBOT_SETTINGS: ChatbotSettings = {
   enabled: true,
   widgetTitle: "Ask Umar's assistant",
@@ -41,10 +54,10 @@ export const DEFAULT_CHATBOT_SETTINGS: ChatbotSettings = {
   ],
   systemPrompt:
     "You are the portfolio assistant for Umar Shoaib, a software engineer specializing in full-stack and AI. Answer only using the provided portfolio context. Be concise, friendly, and professional. If asked about pricing, suggest contacting via the hire form or email. Never invent employers, clients, or credentials. If you do not know, say so and point them to the contact section.",
-  primaryProvider: 'gemini',
+  primaryProvider: 'groq',
   fallbackEnabled: true,
   geminiModel: 'gemini-3.6-flash',
-  groqModel: 'llama-3.3-70b-versatile',
+  groqModel: 'openai/gpt-oss-120b',
   maxHistoryMessages: 12,
   rateLimitPerMinute: 10,
 }
@@ -90,7 +103,9 @@ export function asChatbotSettings(value: unknown): ChatbotSettings {
         ? raw.geminiModel.trim()
         : DEFAULT_CHATBOT_SETTINGS.geminiModel,
     groqModel:
-      typeof raw.groqModel === 'string' && raw.groqModel.trim()
+      typeof raw.groqModel === 'string' &&
+      raw.groqModel.trim() &&
+      !RETIRED_GROQ_MODELS.includes(raw.groqModel.trim())
         ? raw.groqModel.trim()
         : DEFAULT_CHATBOT_SETTINGS.groqModel,
     maxHistoryMessages: clampInt(raw.maxHistoryMessages, 4, 24, DEFAULT_CHATBOT_SETTINGS.maxHistoryMessages),

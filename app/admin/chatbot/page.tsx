@@ -390,7 +390,8 @@ export default function AdminChatbotPage() {
                 />
               </div>
               <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: 'rgba(255,255,255,0.45)', fontFamily: 'IBM Plex Mono, monospace', lineHeight: 1.5 }}>
-                Add up to 20 Gemini and 20 Groq keys here. If one key hits a rate limit or fails, the next key is tried, then the other provider.
+                Add up to 20 Groq and 20 Gemini keys here. The primary provider is tried first: each key in order, and on Groq each live model in turn
+                if one is rate-limited or retired. Then the other provider is tried. Every attempt is time-boxed so visitors never wait forever.
                 Keys are encrypted at rest. Leave a key field blank to keep the existing secret.
                 Google AI Studio keys are supported in both formats: legacy AIza… and new AQ.… authorization keys.
                 If an AQ. key is rejected by Google (invalid / not provisioned), create a fresh key in AI Studio or add a free Groq key from console.groq.com as backup.
@@ -435,8 +436,8 @@ export default function AdminChatbotPage() {
                     onChange={(e) => setProvider(e.target.value as ChatProvider)}
                     style={inputStyle}
                   >
-                    <option value="gemini">Gemini (recommended)</option>
-                    <option value="groq">Groq</option>
+                    <option value="groq">Groq (recommended, fastest)</option>
+                    <option value="gemini">Gemini</option>
                   </select>
                 </div>
                 <div>
@@ -457,7 +458,12 @@ export default function AdminChatbotPage() {
                     onChange={(e) => setSettings({ ...settings, geminiModel: e.target.value })}
                     style={inputStyle}
                     placeholder="gemini-3.6-flash"
+                    list="gemini-model-options"
                   />
+                  <datalist id="gemini-model-options">
+                    <option value="gemini-3.6-flash" />
+                    <option value="gemini-2.5-flash" />
+                  </datalist>
                 </div>
                 <div>
                   <label style={labelStyle}>GROQ MODEL</label>
@@ -465,8 +471,17 @@ export default function AdminChatbotPage() {
                     value={settings.groqModel}
                     onChange={(e) => setSettings({ ...settings, groqModel: e.target.value })}
                     style={inputStyle}
-                    placeholder="llama-3.3-70b-versatile"
+                    placeholder="openai/gpt-oss-120b"
+                    list="groq-model-options"
                   />
+                  <datalist id="groq-model-options">
+                    <option value="openai/gpt-oss-120b">Smartest (default)</option>
+                    <option value="qwen/qwen3.8-27b">Fastest</option>
+                    <option value="openai/gpt-oss-20b">Light</option>
+                  </datalist>
+                  <p style={{ margin: '6px 0 0', fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
+                    Any model id from console.groq.com/docs/models works. If it fails, the other live models are tried automatically.
+                  </p>
                 </div>
                 <div>
                   <label style={labelStyle}>MAX HISTORY MESSAGES</label>

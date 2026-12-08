@@ -60,8 +60,13 @@ export async function POST(request: Request) {
     const conversationId =
       typeof fields.conversationId === 'string' ? fields.conversationId.trim().slice(0, 80) : ''
 
+    const pagePath =
+      typeof fields.pagePath === 'string' && /^\/[\w\-/.%]*$/.test(fields.pagePath)
+        ? fields.pagePath.slice(0, 120)
+        : undefined
+
     const userMessage = messages[messages.length - 1]
-    const system = await buildPortfolioContext(settings)
+    const system = await buildPortfolioContext(settings, { pagePath })
     const { text, provider } = await generateChatReply({
       settings,
       system,
@@ -132,7 +137,7 @@ export async function POST(request: Request) {
     let message = 'Unable to answer right now. Please try again or use the contact form.'
     if (/no API keys configured/i.test(raw)) {
       message =
-        'Chat is not configured yet. Add Gemini or Groq API keys in Admin → Chatbot, then Save API keys.'
+        'Chat is not configured yet. Add a Groq or Gemini API key in Admin → Chatbot, then Save API keys.'
     } else if (/ACCESS_TOKEN_TYPE_UNSUPPORTED|Invalid Auth key/i.test(raw)) {
       message =
         'Your Google AI Studio AQ.… key was rejected by Google (invalid or not provisioned yet). Create a new key in AI Studio, paste it in Admin → Chatbot, or add a Groq key as backup.'
@@ -140,7 +145,9 @@ export async function POST(request: Request) {
       message =
         'Your AI API key was rejected by the provider. In Admin → Chatbot, replace it with a working Gemini (AIza… or AQ.…) or Groq key, then Save API keys.'
     } else if (/rate limit|429|quota|resource_exhausted/i.test(raw)) {
-      message = 'AI provider rate limit/quota hit. Add another key in Admin → Chatbot or try again shortly.'
+      message = 'The assistant is busy right now. Please try again in a minute, or use the contact form.'
+    } else if (/timed out|out of time|abort/i.test(raw)) {
+      message = 'The assistant took too long to answer. Please try again, or use the contact form.'
     }
     return NextResponse.json({ error: message }, { status: 500 })
   }

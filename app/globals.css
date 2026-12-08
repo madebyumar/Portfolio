@@ -714,6 +714,63 @@ body::after {
   border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   color: var(--ink);
 }
+.chat-md {
+  white-space: normal;
+}
+.chat-md > * + * {
+  margin-top: 8px;
+}
+.chat-md p,
+.chat-md ul,
+.chat-md ol,
+.chat-md h2,
+.chat-md h3,
+.chat-md h4 {
+  margin: 0;
+}
+.chat-md h2,
+.chat-md h3,
+.chat-md h4 {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.chat-md ul,
+.chat-md ol {
+  padding-left: 18px;
+}
+.chat-md li + li {
+  margin-top: 3px;
+}
+.chat-md a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+.chat-md code {
+  font-size: 12px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.chat-md pre {
+  margin: 0;
+  overflow-x: auto;
+}
+.chat-md .md-table {
+  overflow-x: auto;
+}
+.chat-md table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.chat-md th,
+.chat-md td {
+  border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+  padding: 3px 6px;
+}
 .chat-bubble--user {
   align-self: flex-end;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
