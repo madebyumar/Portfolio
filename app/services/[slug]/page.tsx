@@ -26,7 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const path = `/services/${s.slug}`
   const ogTitle = `${s.h1} — Umar Shoaib`
   return {
-    title: s.metaTitle,
+    // Absolute: the buyer-intent title already fills ~60 chars, so skip the brand suffix.
+    title: { absolute: s.metaTitle },
     description: s.metaDescription,
     keywords: s.keywords,
     alternates: { canonical: path },

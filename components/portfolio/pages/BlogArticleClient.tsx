@@ -8,6 +8,7 @@ import { MediaImage } from '../shared/MediaImage'
 import { socialLink } from '../socialLinks'
 import { extractToc, renderMarkdown } from '@/lib/markdown'
 import type { BlogPost, Profile } from '@/lib/data/types'
+import { serviceCtaForPost } from '@/lib/blog-service-match'
 
 interface BlogArticleClientProps {
   post: BlogPost
@@ -34,6 +35,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
   const updated = formatDate(post.updatedAt)
   const showUpdated = Boolean(updated && updated !== published)
   const authorName = profile?.name || 'Umar Shoaib'
+  const cta = serviceCtaForPost(post.slug)
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
@@ -209,10 +211,35 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
           }}
         />
 
+        <aside
+          aria-label={`Hire us for ${cta.name}`}
+          style={{
+            marginTop: '56px',
+            padding: '28px 32px',
+            border: '1px solid var(--accent)',
+            background: 'var(--card)',
+          }}
+        >
+          <p style={{ ...mono, margin: '0 0 10px', color: 'var(--accent)' }}>NEED THIS BUILT? HIRE US</p>
+          <p style={{ margin: '0 0 8px', fontWeight: 700, color: 'var(--ink)', fontSize: '20px' }}>{cta.headline}</p>
+          <p style={{ margin: '0 0 18px', color: 'var(--ink-72)', lineHeight: 1.7 }}>{cta.body}</p>
+          <p style={{ ...mono, margin: 0, display: 'flex', gap: '24px', flexWrap: 'wrap', fontSize: '13px' }}>
+            <Link
+              href={`/services/${cta.slug}`}
+              style={{ color: 'var(--accent)', borderBottom: '1px solid var(--accent)', paddingBottom: '4px', textDecoration: 'none' }}
+            >
+              SEE {cta.name.toUpperCase()} →
+            </Link>
+            <Link href="/hire" style={{ color: 'var(--ink-60)', paddingBottom: '4px', textDecoration: 'none' }}>
+              BOOK A CALL →
+            </Link>
+          </p>
+        </aside>
+
         <section
           aria-label="About the author"
           style={{
-            marginTop: '64px',
+            marginTop: '48px',
             padding: '28px 32px',
             border: '1px solid var(--line-20)',
             display: 'flex',
@@ -248,37 +275,6 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
             </p>
           </div>
         </section>
-
-        <aside
-          aria-label="Work with Umar"
-          style={{
-            marginTop: '24px',
-            padding: '28px 32px',
-            border: '1px solid var(--line-20)',
-            background: 'var(--card)',
-          }}
-        >
-          <p style={{ margin: '0 0 8px', fontWeight: 600, color: 'var(--ink)', fontSize: '18px' }}>
-            Need this built for your product?
-          </p>
-          <p style={{ margin: '0 0 16px', color: 'var(--ink-72)', lineHeight: 1.7 }}>
-            I build production Laravel, MERN and Python/AI systems for startups and agencies —
-            APIs, dashboards, OpenAI integrations and computer vision.
-          </p>
-          <Link
-            href="/hire"
-            style={{
-              fontFamily: 'var(--font-mono), monospace',
-              fontSize: '13px',
-              color: 'var(--accent)',
-              borderBottom: '1px solid var(--accent)',
-              paddingBottom: '4px',
-              textDecoration: 'none',
-            }}
-          >
-            HIRE ME FOR YOUR PROJECT →
-          </Link>
-        </aside>
 
         {related.length > 0 && (
           <nav aria-label="Related articles" style={{ marginTop: '64px' }}>

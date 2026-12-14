@@ -41,9 +41,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'full-stack-development',
     name: 'Full-Stack Development',
-    metaTitle: 'Full-Stack Development Services',
+    metaTitle: 'Hire Full-Stack Developers | Remote Team for US, UK & UAE',
     metaDescription:
-      'Full-stack development services from one team: UI/UX, frontend, backend, APIs, databases, testing and deployment for web apps, SaaS and AI products.',
+      'Hire a full-stack team for your web app, SaaS or AI product: design, frontend, backend, QA and launch. Remote, milestone-based, for US, UK and Gulf businesses.',
     h1: 'Full-Stack Development Services',
     eyebrow: 'DESIGN · FRONTEND · BACKEND · QA · DEVOPS',
     primaryKeyword: 'full stack development services',
@@ -107,9 +107,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'frontend-development',
     name: 'Frontend Development',
-    metaTitle: 'Frontend Development Services',
+    metaTitle: 'Hire Frontend Developers | React & Next.js for US, UK, UAE',
     metaDescription:
-      'Frontend development services: fast, responsive React and Next.js interfaces, Figma-to-code builds, dashboards and Core Web Vitals performance work.',
+      'Hire React and Next.js frontend developers for fast, responsive, SEO-friendly sites and dashboards. Remote team for businesses in the US, UK and UAE.',
     h1: 'Frontend Development Services',
     eyebrow: 'REACT · NEXT.JS · TYPESCRIPT',
     primaryKeyword: 'frontend development services',
@@ -168,9 +168,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'backend-development',
     name: 'Backend Development',
-    metaTitle: 'Backend Development Services',
+    metaTitle: 'Hire Backend Developers | APIs & Systems for US, UK & UAE',
     metaDescription:
-      'Backend development services: secure REST APIs, databases, authentication, queues and integrations in Laravel, Node.js and Python, built to scale.',
+      'Hire backend developers for secure APIs, databases, integrations and scalable systems in Laravel, Node.js and Python. Remote team for US, UK and Gulf clients.',
     h1: 'Backend Development Services',
     eyebrow: 'APIS · DATABASES · LARAVEL · NODE.JS · PYTHON',
     primaryKeyword: 'backend development services',
@@ -235,9 +235,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'ui-ux-design',
     name: 'UI/UX Design',
-    metaTitle: 'UI/UX Design Services for Web & Apps',
+    metaTitle: 'UI/UX Design Services | Hire Designers for US, UK & UAE',
     metaDescription:
-      'UI/UX design services for web apps, SaaS and mobile apps: user research, wireframes, Figma prototypes and design systems your developers can build.',
+      'UI/UX design services for web and mobile apps: research, user flows, wireframes, Figma prototypes and design systems. Remote team for US, UK and UAE businesses.',
     h1: 'UI/UX Design Services',
     eyebrow: 'RESEARCH · WIREFRAMES · FIGMA · DESIGN SYSTEMS',
     primaryKeyword: 'UI/UX design services',
@@ -296,9 +296,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'software-testing-qa',
     name: 'Software Testing & QA',
-    metaTitle: 'Software Testing & QA Services',
+    metaTitle: 'Software Testing & QA Services | Remote QA Team, US/UK/UAE',
     metaDescription:
-      'Software testing and QA services: manual testing, test automation with Playwright and Pest, API, performance and regression testing for web and mobile apps.',
+      'Software testing and QA services: manual, automated, API, regression and performance testing to ship without bugs. Remote QA team for US, UK and Gulf clients.',
     h1: 'Software Testing & QA Services',
     eyebrow: 'MANUAL · AUTOMATION · API · PERFORMANCE',
     primaryKeyword: 'software testing services',
@@ -357,9 +357,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'web-development',
     name: 'Web Development',
-    metaTitle: 'Web Development Services',
+    metaTitle: 'Web Development Services | Hire a Remote Team, US/UK/UAE',
     metaDescription:
-      'Custom web development services from a freelance full-stack developer: fast, secure web apps, dashboards and APIs in Laravel, React and Next.js.',
+      'Custom web development services: fast, secure web apps, dashboards and APIs in Laravel, React and Next.js. Hire a remote team for US, UK and UAE businesses.',
     h1: 'Web Development Services',
     eyebrow: 'CUSTOM WEB APPS · FREELANCE · REMOTE',
     primaryKeyword: 'web development services',
@@ -423,9 +423,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'app-development',
     name: 'App Development',
-    metaTitle: 'App Development Services',
+    metaTitle: 'App Development Services | Hire App Developers, US/UK/UAE',
     metaDescription:
-      'App development services for startups and businesses: SaaS and web apps, React Native mobile apps and the secure backends and APIs that power them.',
+      'App development services for web and mobile apps: design, build, API, testing and launch. Hire a remote app development team for US, UK and Gulf businesses.',
     h1: 'App Development Services',
     eyebrow: 'WEB APPS · MOBILE APPS · APP BACKENDS',
     primaryKeyword: 'app development services',
@@ -489,9 +489,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'ai-automation',
     name: 'AI Automation',
-    metaTitle: 'AI Automation Services for Businesses',
+    metaTitle: 'AI Automation Services | Hire n8n & AI Experts, US/UK/UAE',
     metaDescription:
-      'AI automation services: n8n workflows, AI agents and integrations that remove repetitive work from sales, support and operations. Built by an AI engineer.',
+      'AI automation services: n8n workflows, AI agents and OpenAI integrations that remove manual work from sales, support and operations. For US, UK and Gulf teams.',
     h1: 'AI Automation Services',
     eyebrow: 'N8N · AI AGENTS · WORKFLOW AUTOMATION',
     primaryKeyword: 'AI automation services',
@@ -555,9 +555,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'ai-chatbot-development',
     name: 'AI Chatbot Development',
-    metaTitle: 'AI Chatbot Development Services',
+    metaTitle: 'Hire AI Chatbot Developers | Remote Team for US, UK & UAE',
     metaDescription:
-      'AI chatbot development services: custom OpenAI chatbots trained on your own content (RAG) for support, sales and internal knowledge, in your site or app.',
+      'Hire AI chatbot developers for custom GPT and RAG chatbots trained on your data, for websites, support and WhatsApp. Remote team for US, UK and UAE businesses.',
     h1: 'AI Chatbot Development Services',
     eyebrow: 'OPENAI · RAG · CUSTOM GPT CHATBOTS',
     primaryKeyword: 'AI chatbot development services',
@@ -622,9 +622,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'laravel-development',
     name: 'Laravel Development',
-    metaTitle: 'Laravel Development Services',
+    metaTitle: 'Hire a Laravel Developer | Remote Team for US, UK & UAE',
     metaDescription:
-      'Laravel development services from a freelance Laravel developer: custom web apps, REST APIs, Sanctum auth, roles and permissions, queues and upgrades.',
+      'Hire a Laravel developer and team for web apps, SaaS, APIs and admin panels: secure, tested and fast. Remote, milestone-based, for US, UK and Gulf businesses.',
     h1: 'Laravel Development Services',
     eyebrow: 'LARAVEL · PHP · REST APIS',
     primaryKeyword: 'Laravel development services',
@@ -689,9 +689,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'mern-stack-development',
     name: 'MERN Stack Development',
-    metaTitle: 'MERN Stack Development Services',
+    metaTitle: 'Hire MERN Stack Developers | Remote Team for US, UK & UAE',
     metaDescription:
-      'MERN stack development services: MongoDB, Express, React and Node.js web apps, real-time features and APIs from a freelance full-stack developer.',
+      'Hire MERN stack developers for MongoDB, Express, React and Node.js web apps, real-time features and APIs. Remote team for businesses in the US, UK and UAE.',
     h1: 'MERN Stack Development Services',
     eyebrow: 'MONGODB · EXPRESS · REACT · NODE.JS',
     primaryKeyword: 'MERN stack development services',
@@ -755,9 +755,9 @@ export const SERVICES: ServiceDef[] = [
   {
     slug: 'computer-vision-development',
     name: 'Computer Vision Development',
-    metaTitle: 'Computer Vision Development Services',
+    metaTitle: 'Computer Vision Development | Hire CV Experts, US/UK/UAE',
     metaDescription:
-      'Computer vision development services: custom YOLO object detection, image recognition and video analytics models trained on your data and deployed as APIs.',
+      'Computer vision development: custom YOLO object detection, video analytics and image AI, trained on your data, deployed as an API. For US, UK and Gulf clients.',
     h1: 'Computer Vision Development Services',
     eyebrow: 'YOLO · OPENCV · OBJECT DETECTION',
     primaryKeyword: 'computer vision development services',
