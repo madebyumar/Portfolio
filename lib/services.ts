@@ -4,6 +4,7 @@
  * deliverables, use cases, process, stack, related work, FAQ. Keep every claim verifiable:
  * no invented prices, client counts or results.
  */
+import { SERVICE_EXTRAS } from './service-extras'
 
 export interface ServiceFaq {
   q: string
@@ -37,7 +38,7 @@ export interface ServiceDef {
   summary: string
 }
 
-export const SERVICES: ServiceDef[] = [
+const BASE_SERVICES: ServiceDef[] = [
   {
     slug: 'full-stack-development',
     name: 'Full-Stack Development',
@@ -819,6 +820,18 @@ export const SERVICES: ServiceDef[] = [
     summary: 'Custom YOLO object detection, image recognition and video analytics deployed as APIs.',
   },
 ]
+
+/** Base copy plus competitor-researched sub-services, FAQs and keywords. */
+export const SERVICES: ServiceDef[] = BASE_SERVICES.map((svc) => {
+  const extra = SERVICE_EXTRAS[svc.slug]
+  if (!extra) return svc
+  return {
+    ...svc,
+    includes: [...svc.includes, ...extra.includes],
+    faq: [...svc.faq, ...extra.faq],
+    keywords: [...svc.keywords, ...extra.keywords.filter((k) => !svc.keywords.includes(k))],
+  }
+})
 
 export const SERVICE_PROCESS = [
   { step: 'Discovery call', body: 'You explain the goal, users and deadline. I ask questions until the problem is clear.' },

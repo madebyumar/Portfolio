@@ -214,6 +214,23 @@ export default async function ServicePage({ params }: Props) {
           </ul>
         </section>
 
+        <section style={section} aria-labelledby="hire-models">
+          <h2 id="hire-models" style={h2Style}>
+            Hire {s.name.toLowerCase()} experts in the US, UK, UAE and worldwide
+          </h2>
+          <p style={{ ...body, margin: '0 0 14px' }}>
+            We work remotely with startups, agencies and businesses in the United States, United Kingdom, UAE
+            (Dubai, Abu Dhabi), Saudi Arabia, Qatar, Kuwait, Europe and Australia. Choose the engagement that fits
+            your project:
+          </p>
+          <ul style={{ ...body, margin: 0, paddingLeft: '20px', display: 'grid', gap: '6px' }}>
+            <li><strong>Fixed-price project:</strong> a written scope and a price per milestone</li>
+            <li><strong>Dedicated developer:</strong> one engineer working on your product full-time, billed monthly</li>
+            <li><strong>Dedicated team:</strong> developers, a designer and QA as an offshore extension of your team</li>
+            <li><strong>Hourly support:</strong> fixes, small features and maintenance after launch</li>
+          </ul>
+        </section>
+
         {related.length > 0 && (
           <section style={section} aria-labelledby="work">
             <h2 id="work" style={h2Style}>Related case studies</h2>
