@@ -247,8 +247,20 @@ export function postsForProject(project: Project, posts: BlogPost[], limit = 4):
 }
 
 /** /services/[slug]: WebPage + Service (with OfferCatalog of deliverables) + 3-level breadcrumb + FAQPage. */
-export function serviceJsonLd(siteUrl: string, s: ServiceDef) {
-  const url = `${siteUrl}/services/${s.slug}`
+export interface ServiceLdLocale {
+  /** Path prefix, e.g. '/ar'. */
+  prefix: string
+  lang: string
+  home: string
+  services: string
+  catalog: string
+  hubName: string
+}
+
+export function serviceJsonLd(siteUrl: string, s: ServiceDef, loc?: ServiceLdLocale) {
+  const servicesUrl = `${siteUrl}${loc?.prefix ?? ''}/services`
+  const url = `${servicesUrl}/${s.slug}`
+  const enImage = `${siteUrl}/services/${s.slug}/opengraph-image`
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -262,8 +274,8 @@ export function serviceJsonLd(siteUrl: string, s: ServiceDef) {
         about: { '@id': `${url}#service` },
         mainEntity: { '@id': `${url}#service` },
         breadcrumb: { '@id': `${url}#breadcrumb` },
-        primaryImageOfPage: { '@type': 'ImageObject', url: `${url}/opengraph-image`, width: 1200, height: 630 },
-        inLanguage: 'en',
+        primaryImageOfPage: { '@type': 'ImageObject', url: enImage, width: 1200, height: 630 },
+        inLanguage: loc?.lang ?? 'en',
       },
       {
         '@type': 'Service',
@@ -301,8 +313,8 @@ export function serviceJsonLd(siteUrl: string, s: ServiceDef) {
         '@type': 'BreadcrumbList',
         '@id': `${url}#breadcrumb`,
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
-          { '@type': 'ListItem', position: 2, name: 'Services', item: `${siteUrl}/services` },
+          { '@type': 'ListItem', position: 1, name: loc?.home ?? 'Home', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: loc?.services ?? 'Services', item: servicesUrl },
           { '@type': 'ListItem', position: 3, name: s.name, item: url },
         ],
       },
@@ -312,8 +324,8 @@ export function serviceJsonLd(siteUrl: string, s: ServiceDef) {
 }
 
 /** /services hub: CollectionPage listing every service + OfferCatalog on the business node. */
-export function servicesIndexJsonLd(siteUrl: string, services: ServiceDef[], faq: FaqItem[]) {
-  const url = `${siteUrl}/services`
+export function servicesIndexJsonLd(siteUrl: string, services: ServiceDef[], faq: FaqItem[], loc?: ServiceLdLocale) {
+  const url = `${siteUrl}${loc?.prefix ?? ''}/services`
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -321,17 +333,17 @@ export function servicesIndexJsonLd(siteUrl: string, services: ServiceDef[], faq
         '@type': 'CollectionPage',
         '@id': url,
         url,
-        name: 'Software Development Services — Umar Shoaib',
+        name: `${loc?.hubName ?? 'Software Development Services'} — Umar Shoaib`,
         isPartOf: { '@id': `${siteUrl}/#website` },
         about: { '@id': `${siteUrl}/#service` },
         breadcrumb: { '@id': `${url}#breadcrumb` },
-        inLanguage: 'en',
+        inLanguage: loc?.lang ?? 'en',
         mainEntity: {
           '@type': 'ItemList',
           itemListElement: services.map((s, i) => ({
             '@type': 'ListItem',
             position: i + 1,
-            url: `${siteUrl}/services/${s.slug}`,
+            url: `${url}/${s.slug}`,
             name: s.name,
           })),
         },
@@ -339,18 +351,18 @@ export function servicesIndexJsonLd(siteUrl: string, services: ServiceDef[], faq
       {
         '@type': 'OfferCatalog',
         '@id': `${url}#catalog`,
-        name: 'Software development services',
+        name: loc?.catalog ?? 'Software development services',
         itemListElement: services.map((s) => ({
           '@type': 'Offer',
-          itemOffered: { '@id': `${siteUrl}/services/${s.slug}#service`, '@type': 'Service', name: s.name, url: `${siteUrl}/services/${s.slug}` },
+          itemOffered: { '@id': `${url}/${s.slug}#service`, '@type': 'Service', name: s.name, url: `${url}/${s.slug}` },
         })),
       },
       {
         '@type': 'BreadcrumbList',
         '@id': `${url}#breadcrumb`,
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
-          { '@type': 'ListItem', position: 2, name: 'Services', item: url },
+          { '@type': 'ListItem', position: 1, name: loc?.home ?? 'Home', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: loc?.services ?? 'Services', item: url },
         ],
       },
       faqPageNode(faq, url),

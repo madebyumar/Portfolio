@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { getLiveBlogs, getLiveProjects } from '@/lib/data/portfolio'
 import { getSiteUrl } from '@/lib/env'
 import { SERVICES } from '@/lib/services'
+import { LOCALES, serviceLanguages } from '@/lib/i18n'
 
 // Rebuild hourly so posts published from the admin/SQL appear without a redeploy.
 export const revalidate = 3600
@@ -23,12 +24,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ? new Date(Math.max(...blogDates.map((d) => d.getTime())))
     : undefined
 
+  const abs = (m: Record<string, string>) =>
+    Object.fromEntries(Object.entries(m).filter(([k]) => k !== 'x-default').map(([k, v]) => [k, `${base}${v}`]))
+  // Every language version of the hub and each service, each listing all its alternates.
+  const serviceRoutes: MetadataRoute.Sitemap = [undefined, ...SERVICES.map((s) => s.slug)].flatMap((slug) => {
+    const langs = serviceLanguages(slug)
+    const alternates = { languages: abs(langs) }
+    const img = `${base}/services${slug ? `/${slug}` : ''}/opengraph-image`
+    return (['en', ...LOCALES] as const).map((l) => ({ url: `${base}${langs[l]}`, alternates, images: [img] }))
+  })
+
   // Google ignores priority/changefreq, so only loc + an honest lastmod are emitted.
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: base, lastModified: latestBlog, images: [`${base}/opengraph-image`] },
     { url: `${base}/hire` },
-    { url: `${base}/services`, images: [`${base}/services/opengraph-image`] },
-    ...SERVICES.map((s) => ({ url: `${base}/services/${s.slug}`, images: [`${base}/services/${s.slug}/opengraph-image`] })),
+    ...serviceRoutes,
     { url: `${base}/blog`, lastModified: latestBlog },
     { url: `${base}/privacy` },
     { url: `${base}/terms` },

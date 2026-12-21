@@ -6,6 +6,8 @@ import { getLiveProfile } from '@/lib/data/portfolio'
 import { getSiteUrl } from '@/lib/env'
 import { jsonLdString, servicesIndexJsonLd } from '@/lib/seo/jsonld'
 import { SERVICES } from '@/lib/services'
+import { serviceLanguages } from '@/lib/i18n'
+import { LanguageLinks } from '@/components/portfolio/shared/LanguageLinks'
 
 export const revalidate = 300
 
@@ -31,7 +33,7 @@ export const metadata: Metadata = {
     'computer vision development services',
     'software developer Pakistan',
   ],
-  alternates: { canonical: '/services' },
+  alternates: { canonical: '/services', languages: serviceLanguages() },
   openGraph: { type: 'website', title: 'Software Development Services — Umar Shoaib', description: DESCRIPTION, url: '/services' },
   twitter: { card: 'summary_large_image', title: 'Software Development Services — Umar Shoaib', description: DESCRIPTION },
 }
@@ -75,6 +77,7 @@ export default async function ServicesPage() {
       <Navbar name={profile?.name} timezone={profile?.timezone} ianaTimezone={profile?.ianaTimezone} />
 
       <main id="main-content" style={{ maxWidth: '1040px', margin: '0 auto', padding: '140px 40px 80px' }}>
+        <LanguageLinks current="en" />
         <nav aria-label="Breadcrumb" style={{ fontFamily: mono, fontSize: '12px', color: 'var(--ink-60)', marginBottom: '28px' }}>
           <Link href="/" style={{ color: 'var(--ink-60)' }}>Home</Link>
           <span aria-hidden="true"> / </span>

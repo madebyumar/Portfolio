@@ -9,6 +9,8 @@ import { getSiteOps } from '@/lib/site-ops'
 import { getSiteUrl } from '@/lib/env'
 import { jsonLdString, serviceJsonLd } from '@/lib/seo/jsonld'
 import { SERVICES, SERVICE_PROCESS, getService, type ServiceDef } from '@/lib/services'
+import { serviceLanguages } from '@/lib/i18n'
+import { LanguageLinks } from '@/components/portfolio/shared/LanguageLinks'
 
 export const revalidate = 300
 export const dynamicParams = false
@@ -30,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { absolute: s.metaTitle },
     description: s.metaDescription,
     keywords: s.keywords,
-    alternates: { canonical: path },
+    alternates: { canonical: path, languages: serviceLanguages(s.slug) },
     openGraph: { type: 'website', title: ogTitle, description: s.metaDescription, url: path },
     twitter: { card: 'summary_large_image', title: ogTitle, description: s.metaDescription },
   }
@@ -99,6 +101,7 @@ export default async function ServicePage({ params }: Props) {
       <Navbar name={profile?.name} timezone={profile?.timezone} ianaTimezone={profile?.ianaTimezone} />
 
       <main id="main-content" style={{ maxWidth: '960px', margin: '0 auto', padding: '140px 40px 80px' }}>
+        <LanguageLinks current="en" slug={s.slug} />
         <nav aria-label="Breadcrumb" style={{ fontFamily: mono, fontSize: '12px', color: 'var(--ink-60)', marginBottom: '28px' }}>
           <Link href="/" style={{ color: 'var(--ink-60)' }}>Home</Link>
           <span aria-hidden="true"> / </span>
