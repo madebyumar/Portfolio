@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Plus, Pencil, Trash2, X } from 'lucide-react'
 
 interface SkillItem {
@@ -73,13 +75,15 @@ export default function AdminSkillsPage() {
 
     setSaving(false)
     setIsModalOpen(false)
+    adminToast('Saved successfully')
     fetchSkills()
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this skill entry?')) return
+    if (!(await adminConfirm('Are you sure you want to delete this skill entry?'))) return
     await supabase.from('skills').delete().eq('id', id)
     fetchSkills()
+    adminToast('Deleted')
   }
 
   return (
@@ -103,9 +107,7 @@ export default function AdminSkillsPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-          Loading skills from Supabase...
-        </div>
+        <AdminSkeleton />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {skills.map((skill) => (
@@ -146,8 +148,8 @@ export default function AdminSkillsPage() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ background: '#141412', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', width: '100%', maxWidth: '560px', padding: '26px', boxShadow: '0 24px 70px rgba(0,0,0,0.8)' }}>
+        <div className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
+          <div className="admin-modal" style={{ background: '#141412', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', width: '100%', maxWidth: '560px', padding: '26px', boxShadow: '0 24px 70px rgba(0,0,0,0.8)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
               <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '20px', margin: 0 }}>
                 {editingSkill ? 'Edit Skill Category' : 'Add Skill Category'}

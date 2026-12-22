@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import {
   asChatbotSettings,
   DEFAULT_CHATBOT_SETTINGS,
@@ -186,10 +188,11 @@ export default function AdminChatbotPage() {
   }
 
   const handleDeleteConversation = async (id: string) => {
-    if (!confirm('Delete this conversation and all messages?')) return
+    if (!(await adminConfirm('Delete this conversation and all messages?'))) return
     const { error } = await supabase.from('chat_conversations').delete().eq('id', id)
     if (!error) {
       setConversations((prev) => prev.filter((c) => c.id !== id))
+      adminToast('Conversation deleted')
       if (selectedId === id) {
         setSelectedId(null)
         setMessages([])
@@ -352,9 +355,7 @@ export default function AdminChatbotPage() {
 
       {tab === 'settings' && (
         loading ? (
-          <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-            Loading chatbot settings…
-          </div>
+          <AdminSkeleton variant="form" rows={5} />
         ) : (
           <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <section style={cardStyle}>
@@ -606,7 +607,7 @@ export default function AdminChatbotPage() {
               </button>
             </div>
             {loadingChats ? (
-              <div style={{ padding: '20px', color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>Loading…</div>
+              <div style={{ padding: 14, display: 'grid', gap: 10 }}>{[0, 1, 2, 3].map((i) => <span key={i} className="admin-shimmer" style={{ height: 38 }} />)}</div>
             ) : conversations.length === 0 ? (
               <div style={{ padding: '20px', color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>No conversations yet.</div>
             ) : (

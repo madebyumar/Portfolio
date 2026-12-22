@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Plus, Pencil, Trash2, Star, X } from 'lucide-react'
 
 interface TestimonialItem {
@@ -95,13 +97,15 @@ export default function AdminTestimonialsPage() {
 
     setSaving(false)
     setIsModalOpen(false)
+    adminToast('Saved successfully')
     fetchTestimonials()
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this testimonial?')) return
+    if (!(await adminConfirm('Are you sure you want to delete this testimonial?'))) return
     await supabase.from('testimonials').delete().eq('id', id)
     fetchTestimonials()
+    adminToast('Deleted')
   }
 
   return (
@@ -125,9 +129,7 @@ export default function AdminTestimonialsPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-          Loading testimonials from Supabase...
-        </div>
+        <AdminSkeleton />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {testimonials.map((item) => (
@@ -178,8 +180,8 @@ export default function AdminTestimonialsPage() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
-          <div style={{ background: '#141412', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', width: '100%', maxWidth: '620px', padding: '26px', boxShadow: '0 24px 70px rgba(0,0,0,0.8)' }}>
+        <div className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
+          <div className="admin-modal" style={{ background: '#141412', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', width: '100%', maxWidth: '620px', padding: '26px', boxShadow: '0 24px 70px rgba(0,0,0,0.8)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
               <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '20px', margin: 0 }}>
                 {editingItem ? 'Edit Testimonial' : 'Add Testimonial'}

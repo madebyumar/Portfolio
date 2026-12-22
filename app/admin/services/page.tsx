@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Plus, Pencil, Trash2, X } from 'lucide-react'
 
 interface ServiceItem {
@@ -85,13 +87,15 @@ export default function AdminServicesPage() {
 
     setSaving(false)
     setIsModalOpen(false)
+    adminToast('Saved successfully')
     fetchServices()
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this service?')) return
+    if (!(await adminConfirm('Delete this service?'))) return
     await supabase.from('services').delete().eq('id', id)
     fetchServices()
+    adminToast('Deleted')
   }
 
   return (
@@ -125,7 +129,7 @@ export default function AdminServicesPage() {
       </div>
 
       {loading ? (
-        <p style={{ color: 'rgba(255,255,255,0.45)' }}>Loading…</p>
+        <AdminSkeleton />
       ) : (
         <div style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', overflow: 'hidden' }}>
           {services.map((s) => (
@@ -161,7 +165,7 @@ export default function AdminServicesPage() {
       )}
 
       {isModalOpen && (
-        <div
+        <div className="admin-modal-overlay"
           style={{
             position: 'fixed',
             inset: 0,
@@ -172,7 +176,7 @@ export default function AdminServicesPage() {
             padding: '20px',
           }}
         >
-          <form
+          <form className="admin-modal"
             onSubmit={handleSave}
             style={{
               width: '100%',

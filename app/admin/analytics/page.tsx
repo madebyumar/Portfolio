@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { adminConfirm } from '@/components/admin/feedback'
 import {
   Globe2,
   Link2,
@@ -22,8 +23,7 @@ import {
   AdminChip,
   AdminEmpty,
   AdminPageHeader,
-  AdminStat,
-} from '@/components/admin/ui'
+  AdminStat, AdminSkeleton } from '@/components/admin/ui'
 
 interface VisitRow {
   id: string
@@ -234,7 +234,7 @@ export default function AdminAnalyticsPage() {
   const maxCountry = byCountry[0]?.count || 1
 
   const clearAll = async () => {
-    if (!confirm('Delete all visitor analytics data? This cannot be undone.')) return
+    if (!(await adminConfirm('Delete all visitor analytics data? This cannot be undone.'))) return
     setClearing(true)
     await Promise.all([
       supabase.from('page_visits').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
@@ -341,7 +341,7 @@ export default function AdminAnalyticsPage() {
       </div>
 
       {loading ? (
-        <AdminEmpty>Loading visitor intelligence…</AdminEmpty>
+        <AdminSkeleton />
       ) : filtered.length === 0 ? (
         <AdminEmpty>
           No visits in this range. Open the public site, accept analytics cookies, then refresh.

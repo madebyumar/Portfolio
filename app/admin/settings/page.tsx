@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
+import { adminConfirm } from '@/components/admin/feedback'
 import { Save, User, Globe, Mail, BarChart3, CheckCircle2, AlertCircle, Shield } from 'lucide-react'
 import { DEFAULT_SITE_OPS, asSiteOps, type SiteOps } from '@/lib/site-ops'
 
@@ -126,9 +128,7 @@ export default function AdminSettingsPage() {
       )}
 
       {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-          Loading profile configuration from Supabase...
-        </div>
+        <AdminSkeleton variant="form" rows={6} />
       ) : (
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Identity Box */}
@@ -346,7 +346,7 @@ export default function AdminSettingsPage() {
               type="button"
               disabled={purging}
               onClick={async () => {
-                if (!window.confirm(`Delete analytics older than ${ops.analyticsRetentionDays} days?`)) return
+                if (!(await adminConfirm(`Delete analytics older than ${ops.analyticsRetentionDays} days?`))) return
                 setPurging(true)
                 setMessage(null)
                 try {

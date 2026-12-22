@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Users } from 'lucide-react'
-import { AdminButton, AdminCard, AdminEmpty, AdminField, AdminPageHeader, AdminBadge } from '@/components/admin/ui'
+import { AdminButton, AdminCard, AdminField, AdminPageHeader, AdminBadge, AdminSkeleton } from '@/components/admin/ui'
 
 interface AdminUser {
   id: string
@@ -46,9 +47,10 @@ export default function AdminUsersPage() {
   }
 
   const removeUser = async (id: string) => {
-    if (!confirm('Remove this admin user?')) return
+    if (!(await adminConfirm('Remove this admin user?'))) return
     await supabase.from('admin_users').delete().eq('id', id)
     await load()
+    adminToast('Deleted')
   }
 
   return (
@@ -82,7 +84,7 @@ export default function AdminUsersPage() {
       <div style={{ height: 16 }} />
 
       {loading ? (
-        <AdminEmpty>Loading users…</AdminEmpty>
+        <AdminSkeleton />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">

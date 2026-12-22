@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Image as ImageIcon, Trash2, Upload, Copy } from 'lucide-react'
-import { AdminButton, AdminCard, AdminEmpty, AdminPageHeader } from '@/components/admin/ui'
+import { AdminButton, AdminCard, AdminEmpty, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 
 interface MediaItem {
   name: string
@@ -70,9 +71,10 @@ export default function AdminMediaPage() {
   }
 
   const onDelete = async (name: string) => {
-    if (!confirm(`Delete ${name}?`)) return
+    if (!(await adminConfirm(`Delete ${name}?`))) return
     await supabase.storage.from(BUCKET).remove([name])
     await load()
+    adminToast('Deleted')
   }
 
   return (
@@ -102,7 +104,7 @@ export default function AdminMediaPage() {
       ) : null}
 
       {loading ? (
-        <AdminEmpty>Loading media…</AdminEmpty>
+        <AdminSkeleton variant="cards" rows={8} />
       ) : items.length === 0 ? (
         <AdminEmpty>
           No files yet. Create a public Supabase Storage bucket named <code>portfolio-media</code>, then upload.

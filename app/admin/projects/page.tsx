@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Plus, Pencil, Trash2, Star, CheckCircle2, Circle, X } from 'lucide-react'
-import { AdminButton, AdminPageHeader } from '@/components/admin/ui'
+import { AdminButton, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 
 interface Project {
   id: string
@@ -192,18 +193,20 @@ export default function AdminProjectsPage() {
 
     setSaving(false)
     setIsModalOpen(false)
+    adminToast('Saved successfully')
     fetchProjects()
   }
 
   const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Move "${title}" to trash?`)) return
+    if (!(await adminConfirm(`Move "${title}" to trash?`))) return
     const { error } = await supabase
       .from('projects')
       .update({ deleted_at: new Date().toISOString(), is_published: false })
       .eq('id', id)
     if (error) {
-      alert(error.message)
+      adminToast(error.message, 'err')
     } else {
+      adminToast('Moved to trash')
       fetchProjects()
     }
   }
@@ -215,11 +218,23 @@ export default function AdminProjectsPage() {
       .eq('id', proj.id)
 
     if (error) {
-      alert(error.message)
+      adminToast(error.message, 'err')
     } else {
       fetchProjects()
     }
   }
+
+  // Opened from Overview quick actions / Ctrl+K with ?new=1.
+  const autoOpened = React.useRef(false)
+  useEffect(() => {
+    if (loading || autoOpened.current) return
+    if (new URLSearchParams(window.location.search).get('new') !== '1') return
+    autoOpened.current = true
+    window.history.replaceState(null, '', window.location.pathname)
+    const timer = setTimeout(() => openAddModal(), 0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
 
   return (
     <div suppressHydrationWarning>
@@ -240,9 +255,7 @@ export default function AdminProjectsPage() {
 
       {/* Projects Table */}
       {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-          Loading projects from Supabase...
-        </div>
+        <AdminSkeleton />
       ) : projects.length === 0 ? (
         <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '48px', textAlign: 'center' }}>
           <p style={{ margin: '0 0 16px 0', color: 'rgba(255,255,255,0.5)' }}>No projects found in database.</p>
@@ -353,7 +366,7 @@ export default function AdminProjectsPage() {
 
       {/* Add / Edit Modal Drawer */}
       {isModalOpen && (
-        <div style={{
+        <div className="admin-modal-overlay" style={{
           position: 'fixed',
           inset: 0,
           background: 'rgba(0, 0, 0, 0.75)',
@@ -364,7 +377,7 @@ export default function AdminProjectsPage() {
           zIndex: 1000,
           padding: '20px'
         }}>
-          <div style={{
+          <div className="admin-modal" style={{
             background: '#141412',
             border: '1px solid rgba(255,255,255,0.12)',
             borderRadius: '10px',

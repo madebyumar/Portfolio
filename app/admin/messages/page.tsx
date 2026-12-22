@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
 import { Mail, MailOpen, Trash2, ExternalLink, Inbox } from 'lucide-react'
 
 interface ContactMessage {
@@ -68,10 +70,11 @@ export default function AdminMessagesPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this inquiry?')) return
+    if (!(await adminConfirm('Are you sure you want to delete this inquiry?'))) return
     const { error } = await supabase.from('contact_messages').delete().eq('id', id)
     if (!error) {
       setMessages(messages.filter(m => m.id !== id))
+      adminToast('Inquiry deleted')
       if (selectedMessage?.id === id) {
         setSelectedMessage(null)
       }
@@ -135,9 +138,7 @@ export default function AdminMessagesPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-          Loading messages from Supabase...
-        </div>
+        <AdminSkeleton />
       ) : displayedMessages.length === 0 ? (
         <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '60px 20px', textAlign: 'center' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: 'rgba(255,255,255,0.3)' }}>

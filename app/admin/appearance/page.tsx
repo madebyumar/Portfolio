@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminSkeleton } from '@/components/admin/ui'
 import { THEME_PALETTES, DEFAULT_PALETTE_ID, getPalette } from '@/lib/theme/palettes'
 import { CheckCircle2, AlertCircle, Palette, Save } from 'lucide-react'
 
@@ -93,7 +94,7 @@ export default function AdminAppearancePage() {
       )}
 
       {loading ? (
-        <p style={{ fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.45)' }}>Loading palettes…</p>
+        <AdminSkeleton variant="cards" rows={6} />
       ) : (
         <>
           <div
