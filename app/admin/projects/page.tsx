@@ -2,21 +2,30 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Briefcase, ExternalLink, ImageIcon, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { adminCelebrate, adminToast } from '@/components/admin/feedback'
+import { AdminImageInput } from '@/components/admin/media-picker'
+import { Briefcase, ExternalLink, Eye, EyeOff, ImageIcon, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { AdminBadge, AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 import {
   AdminAlert,
+  AdminBulkBar,
+  AdminCheckbox,
   AdminCounter,
   AdminDrawer,
   AdminSwitch,
   AdminToolbar,
   AdminViewToggle,
+  DraftNotice,
   SerpPreview,
   matchesQuery,
+  openWithTransition,
   persistOrder,
+  removeWithUndo,
   slugify,
+  useDraft,
   useEditor,
+  useFlip,
+  useSelection,
   useSortable,
   useViewMode,
 } from '@/components/admin/kit'
@@ -144,14 +153,31 @@ export default function AdminProjectsPage() {
     })
   }
 
+  // Opened from Ctrl+K search while already on this page.
+  const openByIdRef = useRef<(id: string) => void>(() => undefined)
+  useEffect(() => {
+    openByIdRef.current = (id: string) => {
+      const target = projects.find((x) => x.id === id)
+      if (target) openEdit(target)
+    }
+  })
+  useEffect(() => {
+    const onOpen = (e: Event) => openByIdRef.current((e as CustomEvent<string>).detail)
+    window.addEventListener('admin:open', onOpen)
+    return () => window.removeEventListener('admin:open', onOpen)
+  }, [])
+
   // Opened from Overview quick actions / Ctrl+K with ?new=1.
   const autoOpened = useRef(false)
   useEffect(() => {
     if (loading || autoOpened.current) return
-    if (new URLSearchParams(window.location.search).get('new') !== '1') return
+    const params = new URLSearchParams(window.location.search)
+    const editId = params.get('edit')
+    const target = editId ? projects.find((p) => p.id === editId) : null
+    if (params.get('new') !== '1' && !target) return
     autoOpened.current = true
     window.history.replaceState(null, '', window.location.pathname)
-    const timer = setTimeout(() => openAdd(), 0)
+    const timer = setTimeout(() => (target ? openEdit(target) : openAdd()), 0)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading])
@@ -193,22 +219,36 @@ export default function AdminProjectsPage() {
       adminToast(error.message, 'err')
       return
     }
+    draft.clear()
     editor.close()
     adminToast(editing ? 'Project updated' : 'Project created')
+    if (form.is_published && (!editing || !editing.is_published)) adminCelebrate()
     void fetchProjects()
   }
 
-  const handleDelete = async (p: Project) => {
-    if (!(await adminConfirm(`Move "${p.title}" to trash? It disappears from the site.`, { confirmLabel: 'Move to trash' }))) return
-    const { error } = await supabase
-      .from('projects')
-      .update({ deleted_at: new Date().toISOString(), is_published: false })
-      .eq('id', p.id)
-    if (error) adminToast(error.message, 'err')
-    else {
-      setProjects((list) => list.filter((x) => x.id !== p.id))
-      adminToast('Moved to trash')
+  const trash = (items: Project[]) => {
+    removeWithUndo({
+      items,
+      list: projects,
+      setList: setProjects,
+      message: items.length === 1 ? `“${items[0].title}” moved to trash` : `${items.length} projects moved to trash`,
+      commit: (ids) => supabase.from('projects').update({ deleted_at: new Date().toISOString(), is_published: false }).in('id', ids),
+    })
+    selection.clear()
+  }
+
+  const bulkFlag = async (items: Project[], field: 'is_published' | 'is_featured', value: boolean) => {
+    const ids = new Set(items.map((x) => x.id))
+    const before = new Map(items.map((x) => [x.id, x[field]]))
+    setProjects((list) => list.map((x) => (ids.has(x.id) ? { ...x, [field]: value } : x)))
+    const { error } = await supabase.from('projects').update({ [field]: value }).in('id', [...ids])
+    if (error) {
+      adminToast(error.message, 'err')
+      setProjects((list) => list.map((x) => (ids.has(x.id) ? { ...x, [field]: before.get(x.id) ?? x[field] } : x)))
+      return
     }
+    adminToast(`${items.length} project${items.length > 1 ? 's' : ''} updated`)
+    if (field === 'is_published' && value && items.some((x) => !x.is_published)) adminCelebrate()
   }
 
   const updateFlag = async (p: Project, field: 'is_published' | 'is_featured', value: boolean) => {
@@ -218,6 +258,7 @@ export default function AdminProjectsPage() {
       adminToast(error.message, 'err')
       setProjects((list) => list.map((x) => (x.id === p.id ? { ...x, [field]: !value } : x)))
     } else {
+      if (field === 'is_published' && value) adminCelebrate()
       adminToast(
         field === 'is_published'
           ? value
@@ -257,6 +298,13 @@ export default function AdminProjectsPage() {
     canReorder
   )
 
+  const selection = useSelection(visible.map((p) => p.id))
+  const selectedItems = projects.filter((p) => selection.ids.includes(p.id))
+  const flipRef = useFlip<HTMLDivElement>(`${view}:${visible.map((p) => p.id).join(',')}`)
+  const draft = useDraft<typeof form>(editor.open ? `project-${editing?.id || 'new'}` : null, form, editor.setForm, editor.dirty)
+  const editFrom = (e: React.MouseEvent, p: Project) =>
+    openWithTransition((e.currentTarget as HTMLElement).closest('.admin-tile, .admin-row'), () => openEdit(p))
+
   const tech = splitList(form.tech, ',')
   const highlights = splitList(form.highlights, '\n')
 
@@ -283,7 +331,19 @@ export default function AdminProjectsPage() {
         onSearch={setQuery}
         placeholder="Search title, slug, tech…"
         count={`${visible.length} of ${projects.length}`}
-        right={<AdminViewToggle value={view} onChange={setView} />}
+        right={
+          <>
+            {visible.length ? (
+              <AdminCheckbox
+                checked={selection.allOn}
+                indeterminate={selection.count > 0 && !selection.allOn}
+                onChange={selection.toggleAll}
+                label="Select all"
+              />
+            ) : null}
+            <AdminViewToggle value={view} onChange={setView} />
+          </>
+        }
       >
         {(['all', 'published', 'draft', 'featured'] as Filter[]).map((f) => (
           <AdminChip key={f} active={filter === f} onClick={() => setFilter(f)}>
@@ -311,11 +371,14 @@ export default function AdminProjectsPage() {
           Nothing matches these filters.
         </AdminEmpty>
       ) : view === 'grid' ? (
-        <div className="admin-tile-grid">
+        <div className="admin-tile-grid" ref={flipRef}>
           {visible.map((p) => (
-            <div key={p.id} className="admin-tile" {...itemProps(p.id)}>
+            <div key={p.id} data-flip-id={p.id} className={['admin-tile', selection.has(p.id) ? 'is-selected' : ''].join(' ')} {...itemProps(p.id)}>
               <div className="admin-tile-media" style={p.img ? { backgroundImage: `url(${p.img})` } : undefined}>
                 {!p.img ? <ImageIcon size={26} /> : null}
+                <span className="admin-tile-check">
+                  <AdminCheckbox checked={selection.has(p.id)} onChange={() => selection.toggle(p.id)} label={`Select ${p.title}`} />
+                </span>
                 <div className="admin-tile-badges">
                   <AdminBadge tone={p.is_published ? 'ok' : 'default'}>{p.is_published ? 'Live' : 'Draft'}</AdminBadge>
                   <button
@@ -340,10 +403,10 @@ export default function AdminProjectsPage() {
                   <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/project/${p.slug}`} target="_blank" rel="noreferrer" title="View live">
                     <ExternalLink size={13} />
                   </a>
-                  <AdminButton className="admin-btn-sm" onClick={() => openEdit(p)}>
+                  <AdminButton className="admin-btn-sm" onClick={(e) => editFrom(e, p)}>
                     <Pencil size={12} /> Edit
                   </AdminButton>
-                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(p)} aria-label="Delete">
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => trash([p])} aria-label="Delete">
                     <Trash2 size={13} />
                   </AdminButton>
                 </div>
@@ -352,9 +415,10 @@ export default function AdminProjectsPage() {
           ))}
         </div>
       ) : (
-        <div className="admin-list">
+        <div className="admin-list" ref={flipRef}>
           {visible.map((p) => (
-            <div key={p.id} className="admin-row" {...itemProps(p.id)}>
+            <div key={p.id} data-flip-id={p.id} className={['admin-row', selection.has(p.id) ? 'is-selected' : ''].join(' ')} {...itemProps(p.id)}>
+              <AdminCheckbox checked={selection.has(p.id)} onChange={() => selection.toggle(p.id)} label={`Select ${p.title}`} />
               <button {...handleProps(p.id)} />
               <div className="admin-thumb" style={p.img ? { backgroundImage: `url(${p.img})` } : undefined}>
                 {!p.img ? <ImageIcon size={18} /> : null}
@@ -383,10 +447,10 @@ export default function AdminProjectsPage() {
                 <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/project/${p.slug}`} target="_blank" rel="noreferrer" title="View live">
                   <ExternalLink size={13} />
                 </a>
-                <AdminButton className="admin-btn-sm" onClick={() => openEdit(p)}>
+                <AdminButton className="admin-btn-sm" onClick={(e) => editFrom(e, p)}>
                   <Pencil size={12} /> Edit
                 </AdminButton>
-                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(p)} aria-label="Delete">
+                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => trash([p])} aria-label="Delete">
                   <Trash2 size={13} />
                 </AdminButton>
               </div>
@@ -395,11 +459,29 @@ export default function AdminProjectsPage() {
         </div>
       )}
 
+      <AdminBulkBar count={selection.count} onClear={selection.clear}>
+        <AdminButton className="admin-btn-sm" onClick={() => void bulkFlag(selectedItems, 'is_published', true)}>
+          <Eye size={13} /> Publish
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" onClick={() => void bulkFlag(selectedItems, 'is_published', false)}>
+          <EyeOff size={13} /> Unpublish
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" onClick={() => void bulkFlag(selectedItems, 'is_featured', true)}>
+          <Star size={13} /> Feature
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" variant="danger" onClick={() => trash(selectedItems)}>
+          <Trash2 size={13} /> Delete
+        </AdminButton>
+      </AdminBulkBar>
+
       <AdminDrawer
         open={editor.open}
         title={editing ? 'Edit project' : 'New project'}
         subtitle={editing ? `/project/${editing.slug}` : 'Case study shown in Selected Work'}
-        onClose={editor.close}
+        onClose={() => {
+          if (!draft.pending) draft.clear()
+          editor.close()
+        }}
         onSubmit={handleSave}
         dirty={editor.dirty}
         saving={saving}
@@ -448,6 +530,7 @@ export default function AdminProjectsPage() {
           </>
         }
       >
+        <DraftNotice draft={draft} />
         <div className="admin-form-grid">
           <AdminField label="Title" required>
             <input
@@ -470,8 +553,8 @@ export default function AdminProjectsPage() {
           <AdminField label="Blurb" required className="admin-col-span" aside={<AdminCounter value={form.blurb} max={220} ideal={120} />}>
             <textarea className="admin-textarea" style={{ minHeight: 70 }} required rows={2} value={form.blurb} onChange={(e) => patch({ blurb: e.target.value })} />
           </AdminField>
-          <AdminField label="Image URL" className="admin-col-span" hint="Paste a URL from the Media library, or a /images/... path">
-            <input className="admin-input" placeholder="https://… or /images/works/project.png" value={form.img} onChange={(e) => patch({ img: e.target.value })} />
+          <AdminField label="Image" className="admin-col-span" hint="Choose from the library, drop a file on the field, or paste a URL / path">
+            <AdminImageInput value={form.img} onChange={(url) => patch({ img: url })} placeholder="https://… or /images/works/project.png" />
           </AdminField>
           <AdminField label="Tech stack" className="admin-col-span" hint="Comma separated">
             <input className="admin-input" placeholder="Python, YOLO, OpenCV" value={form.tech} onChange={(e) => patch({ tech: e.target.value })} />
@@ -506,8 +589,8 @@ export default function AdminProjectsPage() {
         <AdminField label="SEO description" aside={<AdminCounter value={form.meta_description} max={160} ideal={120} />} hint="Falls back to the blurb">
           <textarea className="admin-textarea" style={{ minHeight: 70 }} value={form.meta_description} onChange={(e) => patch({ meta_description: e.target.value })} placeholder="Optional meta description" />
         </AdminField>
-        <AdminField label="OG image URL">
-          <input className="admin-input" value={form.og_image} onChange={(e) => patch({ og_image: e.target.value })} placeholder="Optional Open Graph image" />
+        <AdminField label="Social share image" hint="Optional Open Graph image">
+          <AdminImageInput value={form.og_image} onChange={(url) => patch({ og_image: url })} />
         </AdminField>
 
         <div className="admin-form-divider">Visibility</div>

@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { AdminButton, AdminEmpty, AdminField, AdminPageHeader, AdminSection, AdminSkeleton, RelativeTime } from '@/components/admin/ui'
-import { AdminCounter, AdminSaveBar, AdminSwitch, AdminTabs } from '@/components/admin/kit'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { AdminCounter, AdminSaveBar, AdminSwitch, AdminTabs, removeWithUndo } from '@/components/admin/kit'
+import { adminToast } from '@/components/admin/feedback'
 import { asChatbotSettings, DEFAULT_CHATBOT_SETTINGS, type ChatProvider, type ChatbotSettings } from '@/lib/chatbot/types'
 import { Bot, KeyRound, MessageSquareText, MessagesSquare, Plus, Power, RefreshCw, Route, Save, Trash2, X } from 'lucide-react'
 
@@ -179,19 +179,20 @@ export default function AdminChatbotPage() {
     adminToast('Chatbot settings saved')
   }
 
-  const handleDeleteConversation = async (id: string) => {
-    if (!(await adminConfirm('Delete this conversation and all its messages?', { danger: true, confirmLabel: 'Delete' }))) return
-    const { error } = await supabase.from('chat_conversations').delete().eq('id', id)
-    if (error) {
-      adminToast(error.message, 'err')
-      return
-    }
-    setConversations((prev) => (prev || []).filter((c) => c.id !== id))
-    adminToast('Conversation deleted')
+  const handleDeleteConversation = (id: string) => {
+    const item = conversations?.find((c) => c.id === id)
+    if (!item || !conversations) return
     if (selectedId === id) {
       setSelectedId(null)
       setMessages([])
     }
+    removeWithUndo({
+      items: [item],
+      list: conversations,
+      setList: setConversations as React.Dispatch<React.SetStateAction<ConversationRow[]>>,
+      message: 'Conversation deleted',
+      commit: (ids) => supabase.from('chat_conversations').delete().in('id', ids),
+    })
   }
 
   const updateSuggested = (index: number, value: string) =>

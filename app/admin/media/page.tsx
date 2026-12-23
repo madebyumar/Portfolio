@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { adminToast, adminUndoableDelete } from '@/components/admin/feedback'
 import { CheckCircle2, Copy, ExternalLink, Image as ImageIcon, Trash2, UploadCloud, X, XCircle } from 'lucide-react'
 import { AdminButton, AdminCard, AdminEmpty, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 import { AdminAlert, AdminToolbar, matchesQuery } from '@/components/admin/kit'
@@ -111,16 +111,20 @@ export default function AdminMediaPage() {
     window.setTimeout(() => setJobs((prev) => prev.filter((j) => j.state !== 'done')), 2500)
   }
 
-  const onDelete = async (item: MediaItem) => {
-    if (!(await adminConfirm(`Delete ${displayName(item.name)}? Pages using this URL will show a broken image.`))) return
-    const { error } = await supabase.storage.from(BUCKET).remove([item.name])
-    if (error) {
-      adminToast(error.message, 'err')
-      return
-    }
-    setItems((list) => list.filter((i) => i.name !== item.name))
+  const onDelete = (item: MediaItem) => {
+    const index = items.findIndex((i) => i.name === item.name)
     if (preview?.name === item.name) setPreview(null)
-    adminToast('Deleted')
+    adminUndoableDelete({
+      message: `${displayName(item.name)} deleted`,
+      remove: () => setItems((list) => list.filter((i) => i.name !== item.name)),
+      restore: () =>
+        setItems((list) => {
+          const next = list.filter((i) => i.name !== item.name)
+          next.splice(Math.max(0, index), 0, item)
+          return next
+        }),
+      commit: async () => await supabase.storage.from(BUCKET).remove([item.name]),
+    })
   }
 
   const copy = async (text: string, label: string) => {
@@ -253,7 +257,7 @@ export default function AdminMediaPage() {
 
       <div style={{ height: 16 }} />
       <AdminCard title="Setup" icon={<ImageIcon size={15} />}>
-        <ol style={{ margin: 0, paddingLeft: 18, color: 'rgba(255,255,255,0.65)', fontFamily: 'var(--admin-mono)', fontSize: 12.5, lineHeight: 1.7 }}>
+        <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--admin-muted)', fontFamily: 'var(--admin-mono)', fontSize: 12.5, lineHeight: 1.7 }}>
           <li>
             Supabase → Storage → New bucket → name <code>portfolio-media</code> → Public
           </li>

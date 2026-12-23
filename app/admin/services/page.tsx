@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { adminToast } from '@/components/admin/feedback'
 import { Layers, Pencil, Plus, Trash2 } from 'lucide-react'
 import { AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 import {
@@ -12,7 +12,9 @@ import {
   AdminToolbar,
   matchesQuery,
   persistOrder,
+  removeWithUndo,
   useEditor,
+  useFlip,
   useSortable,
 } from '@/components/admin/kit'
 
@@ -97,15 +99,14 @@ export default function AdminServicesPage() {
     void fetchServices()
   }
 
-  const handleDelete = async (s: ServiceItem) => {
-    if (!(await adminConfirm(`Delete the "${s.title}" service card?`))) return
-    const { error } = await supabase.from('services').delete().eq('id', s.id)
-    if (error) adminToast(error.message, 'err')
-    else {
-      setServices((list) => list.filter((x) => x.id !== s.id))
-      adminToast('Deleted')
-    }
-  }
+  const handleDelete = (s: ServiceItem) =>
+    removeWithUndo({
+      items: [s],
+      list: services,
+      setList: setServices,
+      message: `“${s.title}” deleted`,
+      commit: (ids) => supabase.from('services').delete().in('id', ids),
+    })
 
   const togglePublished = async (s: ServiceItem, value: boolean) => {
     setServices((list) => list.map((x) => (x.id === s.id ? { ...x, is_published: value } : x)))
@@ -122,6 +123,7 @@ export default function AdminServicesPage() {
     return matchesQuery(query, s.title, s.tag, s.description)
   })
 
+  const flipRef = useFlip<HTMLDivElement>(visible.map((v) => v.id).join(','))
   const { itemProps, handleProps } = useSortable(
     services,
     async (next) => {
@@ -163,9 +165,9 @@ export default function AdminServicesPage() {
       ) : visible.length === 0 ? (
         <AdminEmpty icon={<Layers size={22} />}>Nothing matches these filters.</AdminEmpty>
       ) : (
-        <div className="admin-list">
+        <div className="admin-list" ref={flipRef}>
           {visible.map((s) => (
-            <div key={s.id} className="admin-row" {...itemProps(s.id)} style={s.is_published ? undefined : { opacity: 0.6 }}>
+            <div key={s.id} data-flip-id={s.id} className="admin-row" {...itemProps(s.id)} style={s.is_published ? undefined : { opacity: 0.6 }}>
               <button {...handleProps(s.id)} />
               <span className="admin-order" style={{ fontSize: 13 }}>
                 {s.num}
@@ -182,7 +184,7 @@ export default function AdminServicesPage() {
                 <AdminButton className="admin-btn-sm" onClick={() => openEdit(s)}>
                   <Pencil size={12} /> Edit
                 </AdminButton>
-                <AdminButton className="admin-btn-sm" variant="danger" onClick={() => void handleDelete(s)}>
+                <AdminButton className="admin-btn-sm" variant="danger" onClick={() => handleDelete(s)}>
                   <Trash2 size={12} /> Delete
                 </AdminButton>
               </div>

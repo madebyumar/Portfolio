@@ -203,21 +203,26 @@ export function AdminStat({
 export function AdminCard({
   title,
   icon,
+  actions,
   children,
   className,
 }: {
   title?: string
   icon?: React.ReactNode
+  actions?: React.ReactNode
   children: React.ReactNode
   className?: string
 }) {
   return (
     <div className={['admin-card', className].filter(Boolean).join(' ')}>
       {title ? (
-        <h2 className="admin-card-title">
-          {icon}
-          <span>{title}</span>
-        </h2>
+        <div className="admin-card-head">
+          <h2 className="admin-card-title">
+            {icon}
+            <span>{title}</span>
+          </h2>
+          {actions}
+        </div>
       ) : null}
       {children}
     </div>

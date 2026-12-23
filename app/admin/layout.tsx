@@ -3,13 +3,24 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { flushSync } from 'react-dom'
 import { createClient } from '@/lib/supabase/client'
-import { ExternalLink, LogOut, Database, Menu, X, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { getPalette } from '@/lib/theme/palettes'
+import { ExternalLink, LogOut, Database, Menu, Moon, X, Search, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { AdminNotifications } from '@/components/admin/notifications'
 import { ADMIN_NAV_GROUPS, isNavActive } from '@/components/admin/nav'
 import { AdminCommandPalette, openAdminPalette } from '@/components/admin/command-palette'
 import { AdminConfirmHost, AdminToastHost, adminToast } from '@/components/admin/feedback'
 import './admin.css'
 import './admin-kit.css'
+import './admin-plus.css'
+
+const THEME_KEY = 'admin-theme'
+const PALETTE_KEY = 'admin-palette'
+
+type VTDocument = Document & {
+  startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> }
+}
 
 const COLLAPSE_KEY = 'admin-sidebar-collapsed'
 const SPOT_SELECTOR = '.admin-card, .admin-stat, .admin-spot'
@@ -20,7 +31,11 @@ function RouteProgress({ pathname }: { pathname: string }) {
   const first = useRef(true)
 
   useEffect(() => {
-    const start = () => setState('loading')
+    const start = () => {
+      setState('loading')
+      document.querySelector('.admin-content')?.classList.add('is-leaving')
+      window.setTimeout(() => document.querySelector('.admin-content')?.classList.remove('is-leaving'), 4000)
+    }
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       const a = (e.target as HTMLElement).closest('a')
@@ -44,6 +59,7 @@ function RouteProgress({ pathname }: { pathname: string }) {
       first.current = false
       return
     }
+    document.querySelector('.admin-content')?.classList.remove('is-leaving')
     setState('done')
     const t = window.setTimeout(() => setState('idle'), 450)
     return () => window.clearTimeout(t)
@@ -64,6 +80,78 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const sidebarRef = useRef<HTMLElement>(null)
   const supabase = useMemo(() => createClient(), [])
   const isLoginPage = pathname === '/admin/login'
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const [paletteId, setPaletteId] = useState<string | null>(null)
+  const [theming, setTheming] = useState(false)
+
+  // Admin theme (light/dark) and accent colour that follows the site palette.
+  useEffect(() => {
+    if (isLoginPage) return
+    const t = setTimeout(async () => {
+      if (window.localStorage.getItem(THEME_KEY) === 'light') setTheme('light')
+      const cached = window.localStorage.getItem(PALETTE_KEY)
+      if (cached) setPaletteId(cached)
+      const { data } = await supabase.from('site_settings').select('value').eq('key', 'theme').maybeSingle()
+      const id = (data?.value as { paletteId?: string } | null)?.paletteId
+      if (id) {
+        setPaletteId(id)
+        window.localStorage.setItem(PALETTE_KEY, id)
+      }
+    }, 0)
+    const onPalette = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      setPaletteId(id)
+      window.localStorage.setItem(PALETTE_KEY, id)
+    }
+    window.addEventListener('admin:palette-changed', onPalette)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('admin:palette-changed', onPalette)
+    }
+  }, [isLoginPage, supabase])
+
+  const toggleTheme = useCallback(
+    (origin?: { x: number; y: number }) => {
+      const next = theme === 'dark' ? 'light' : 'dark'
+      window.localStorage.setItem(THEME_KEY, next)
+      const doc = document as VTDocument
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!doc.startViewTransition || reduce) {
+        setTheming(true)
+        setTheme(next)
+        window.setTimeout(() => setTheming(false), 450)
+        return
+      }
+      const x = origin?.x ?? window.innerWidth - 80
+      const y = origin?.y ?? 28
+      const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+      document.documentElement.dataset.adminThemeVt = '1'
+      const vt = doc.startViewTransition(() => flushSync(() => setTheme(next)))
+      void vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+          { duration: 560, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+        )
+      })
+      void vt.finished.finally(() => {
+        delete document.documentElement.dataset.adminThemeVt
+      })
+    },
+    [theme]
+  )
+
+  useEffect(() => {
+    const onToggle = () => toggleTheme()
+    window.addEventListener('admin:toggle-theme', onToggle)
+    return () => window.removeEventListener('admin:toggle-theme', onToggle)
+  }, [toggleTheme])
+
+  const accentStyle = useMemo(() => {
+    if (!paletteId) return undefined
+    const pal = getPalette(paletteId)
+    const colors = theme === 'light' ? pal.light : pal.dark
+    return { '--admin-accent': colors.accent, '--admin-accent-ink': colors.accentInk } as React.CSSProperties
+  }, [paletteId, theme])
 
   useEffect(() => {
     const timer = setTimeout(() => setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === '1'), 0)
@@ -240,7 +328,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div
-      className={['admin-root', navOpen ? 'nav-open' : '', collapsed ? 'sidebar-collapsed' : ''].join(' ')}
+      className={[
+        'admin-root',
+        navOpen ? 'nav-open' : '',
+        collapsed ? 'sidebar-collapsed' : '',
+        theme === 'light' ? 'is-light' : '',
+        theming ? 'is-theming' : '',
+      ].join(' ')}
+      style={accentStyle}
       suppressHydrationWarning
     >
       <RouteProgress pathname={pathname} />
@@ -271,6 +366,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </button>
 
         <div className="admin-topbar-actions">
+          <button
+            type="button"
+            className="admin-btn admin-btn-icon admin-theme-btn"
+            onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          >
+            {theme === 'dark' ? <Sun key="sun" size={15} /> : <Moon key="moon" size={15} />}
+          </button>
+          <AdminNotifications />
           <Link href="/" target="_blank" className="admin-btn">
             <span>Live Site</span>
             <ExternalLink size={13} />

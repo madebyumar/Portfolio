@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { AdminCard, AdminEmpty, AdminStat } from '@/components/admin/ui'
 import { AdminGreeting, OverviewLiveStats, RelativeTime, VisitsChart } from '@/components/admin/overview'
+import { AdminDashboard } from '@/components/admin/dashboard'
 
 interface MessageItem {
   id: string
@@ -56,7 +57,7 @@ function prettyEvent(name: string) {
 export default async function AdminDashboardPage() {
   const supabase = await createClient()
 
-  const now = Date.now()
+  const now = new Date().getTime()
   const since24h = new Date(now - 24 * 60 * 60 * 1000).toISOString()
   const since5m = new Date(now - 5 * 60 * 1000).toISOString()
   // 15 days so local-time bucketing on the client always covers the last 14 calendar days.
@@ -143,145 +144,190 @@ export default async function AdminDashboardPage() {
         activeNow={activeNow ?? 0}
       />
 
-      <OverviewLiveStats
-        visitsToday={visitsToday ?? 0}
-        activeNow={activeNow ?? 0}
-        conversionsToday={conversionsToday ?? 0}
-        visitTimestamps={(visitTimes ?? []).map((r) => r.created_at as string)}
-        eventTimestamps={(eventTimes ?? []).map((r) => r.created_at as string)}
-        latestLine={latestLine}
+      <AdminDashboard
+        sections={[
+          {
+            id: 'live',
+            title: 'Live stats',
+            full: true,
+            node: (
+              <>
+              <OverviewLiveStats
+                visitsToday={visitsToday ?? 0}
+                activeNow={activeNow ?? 0}
+                conversionsToday={conversionsToday ?? 0}
+                visitTimestamps={(visitTimes ?? []).map((r) => r.created_at as string)}
+                eventTimestamps={(eventTimes ?? []).map((r) => r.created_at as string)}
+                latestLine={latestLine}
+              />
+              </>
+            ),
+          },
+          {
+            id: 'totals',
+            title: 'Content totals',
+            full: true,
+            node: (
+              <>
+              <div className="admin-stat-grid">
+                <AdminStat icon={<Briefcase size={16} />} label="Projects" value={projectsCount ?? 0}>
+                  <Link href="/admin/projects" className="admin-stat-link">
+                    <span>Manage projects</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                </AdminStat>
+                <AdminStat icon={<FileText size={16} />} label="Blog articles" value={blogsCount ?? 0}>
+                  <Link href="/admin/blogs" className="admin-stat-link">
+                    <span>Manage blogs</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                </AdminStat>
+                <AdminStat
+                  icon={
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      {(unreadMessagesCount ?? 0) > 0 ? <span className="admin-tag-new">{unreadMessagesCount} NEW</span> : null}
+                      <Inbox size={16} />
+                    </span>
+                  }
+                  label="Inquiries"
+                  value={messagesCount ?? 0}
+                >
+                  <Link href="/admin/messages" className="admin-stat-link">
+                    <span>View messages</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                </AdminStat>
+                <AdminStat icon={<Globe2 size={16} />} label="Total visits" value={visitsCount ?? 0}>
+                  <Link href="/admin/analytics" className="admin-stat-link">
+                    <span>Countries &amp; sources</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                </AdminStat>
+              </div>
+              </>
+            ),
+          },
+          {
+            id: 'traffic',
+            title: 'Visits chart',
+            node: (
+              <>
+              <AdminCard title="Visits · last 14 days" icon={<BarChart3 size={15} />}>
+                <VisitsChart timestamps={(visitTimes ?? []).map((r) => r.created_at as string)} />
+              </AdminCard>
+              </>
+            ),
+          },
+          {
+            id: 'activity',
+            title: 'Live activity',
+            node: (
+              <>
+              <AdminCard title="Live activity" icon={<Activity size={15} />}>
+                {feed.length === 0 ? (
+                  <AdminEmpty icon={<Activity size={22} />}>Nothing yet. Activity shows up here as visitors arrive.</AdminEmpty>
+                ) : (
+                  <ul className="admin-feed">
+                    {feed.map((item) => {
+                      const Icon = FEED_ICON[item.kind]
+                      return (
+                        <li key={item.id}>
+                          <span className={`admin-feed-icon is-${item.kind}`}>
+                            <Icon size={14} />
+                          </span>
+                          <div style={{ minWidth: 0 }}>
+                            <div className="admin-feed-title">{item.title}</div>
+                            <div className="admin-feed-sub">{item.sub}</div>
+                          </div>
+                          <span className="admin-feed-time">
+                            <RelativeTime iso={item.at} />
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </AdminCard>
+              </>
+            ),
+          },
+          {
+            id: 'quick',
+            title: 'Quick actions',
+            node: (
+              <>
+              <AdminCard title="Quick actions" icon={<Zap size={15} />}>
+                <div className="admin-quick-grid">
+                  {QUICK_ACTIONS.map((action) => {
+                    const Icon = action.icon
+                    return (
+                      <Link key={action.title} href={action.href} className="admin-quick admin-spot">
+                        <span className="admin-quick-icon">
+                          <Icon size={18} />
+                        </span>
+                        <span>
+                          <strong>{action.title}</strong>
+                          <small>{action.sub}</small>
+                        </span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </AdminCard>
+              </>
+            ),
+          },
+          {
+            id: 'inquiries',
+            title: 'Recent inquiries',
+            node: (
+              <>
+              <AdminCard>
+                <div className="admin-card-head">
+                  <h2 className="admin-card-title">
+                    <Inbox size={15} />
+                    <span>Recent inquiries</span>
+                  </h2>
+                  <Link href="/admin/messages" className="admin-stat-link" style={{ marginTop: 0 }}>
+                    <span>View all</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                </div>
+
+                {!recentMessages || recentMessages.length === 0 ? (
+                  <AdminEmpty
+                    icon={<Mail size={22} />}
+                    action={
+                      <Link href="/" target="_blank" className="admin-btn">
+                        Check the contact form
+                      </Link>
+                    }
+                  >
+                    No messages received yet.
+                  </AdminEmpty>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {recentMessages.map((msg: MessageItem) => (
+                      <Link key={msg.id} href={`/admin/messages?id=${msg.id}`} className="admin-inquiry">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+                          <strong style={{ fontSize: 13.5, color: 'var(--admin-text)' }}>{msg.name}</strong>
+                          <span className="admin-feed-time">
+                            <RelativeTime iso={msg.created_at} />
+                          </span>
+                        </div>
+                        <div className="admin-feed-sub" style={{ color: 'var(--admin-accent)' }}>
+                          {msg.email} {msg.subject ? `· ${msg.subject}` : ''}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </AdminCard>
+              </>
+            ),
+          },
+        ]}
       />
-
-      <div className="admin-stat-grid">
-        <AdminStat icon={<Briefcase size={16} color="rgba(255,255,255,0.4)" />} label="Projects" value={projectsCount ?? 0}>
-          <Link href="/admin/projects" className="admin-stat-link">
-            <span>Manage projects</span>
-            <ArrowRight size={12} />
-          </Link>
-        </AdminStat>
-        <AdminStat icon={<FileText size={16} color="rgba(255,255,255,0.4)" />} label="Blog articles" value={blogsCount ?? 0}>
-          <Link href="/admin/blogs" className="admin-stat-link">
-            <span>Manage blogs</span>
-            <ArrowRight size={12} />
-          </Link>
-        </AdminStat>
-        <AdminStat
-          icon={
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              {(unreadMessagesCount ?? 0) > 0 ? <span className="admin-tag-new">{unreadMessagesCount} NEW</span> : null}
-              <Inbox size={16} color="rgba(255,255,255,0.4)" />
-            </span>
-          }
-          label="Inquiries"
-          value={messagesCount ?? 0}
-        >
-          <Link href="/admin/messages" className="admin-stat-link">
-            <span>View messages</span>
-            <ArrowRight size={12} />
-          </Link>
-        </AdminStat>
-        <AdminStat icon={<Globe2 size={16} color="rgba(255,255,255,0.4)" />} label="Total visits" value={visitsCount ?? 0}>
-          <Link href="/admin/analytics" className="admin-stat-link">
-            <span>Countries &amp; sources</span>
-            <ArrowRight size={12} />
-          </Link>
-        </AdminStat>
-      </div>
-
-      <div className="admin-grid-2" style={{ marginBottom: 16 }}>
-        <AdminCard title="Visits · last 14 days" icon={<BarChart3 size={15} />}>
-          <VisitsChart timestamps={(visitTimes ?? []).map((r) => r.created_at as string)} />
-        </AdminCard>
-
-        <AdminCard title="Live activity" icon={<Activity size={15} />}>
-          {feed.length === 0 ? (
-            <AdminEmpty icon={<Activity size={22} />}>Nothing yet. Activity shows up here as visitors arrive.</AdminEmpty>
-          ) : (
-            <ul className="admin-feed">
-              {feed.map((item) => {
-                const Icon = FEED_ICON[item.kind]
-                return (
-                  <li key={item.id}>
-                    <span className={`admin-feed-icon is-${item.kind}`}>
-                      <Icon size={14} />
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="admin-feed-title">{item.title}</div>
-                      <div className="admin-feed-sub">{item.sub}</div>
-                    </div>
-                    <span className="admin-feed-time">
-                      <RelativeTime iso={item.at} />
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </AdminCard>
-      </div>
-
-      <div className="admin-grid-2">
-        <AdminCard title="Quick actions" icon={<Zap size={15} />}>
-          <div className="admin-quick-grid">
-            {QUICK_ACTIONS.map((action) => {
-              const Icon = action.icon
-              return (
-                <Link key={action.title} href={action.href} className="admin-quick admin-spot">
-                  <span className="admin-quick-icon">
-                    <Icon size={18} />
-                  </span>
-                  <span>
-                    <strong>{action.title}</strong>
-                    <small>{action.sub}</small>
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
-        </AdminCard>
-
-        <AdminCard>
-          <div className="admin-card-head">
-            <h2 className="admin-card-title">
-              <Inbox size={15} />
-              <span>Recent inquiries</span>
-            </h2>
-            <Link href="/admin/messages" className="admin-stat-link" style={{ marginTop: 0 }}>
-              <span>View all</span>
-              <ArrowRight size={12} />
-            </Link>
-          </div>
-
-          {!recentMessages || recentMessages.length === 0 ? (
-            <AdminEmpty
-              icon={<Mail size={22} />}
-              action={
-                <Link href="/" target="_blank" className="admin-btn">
-                  Check the contact form
-                </Link>
-              }
-            >
-              No messages received yet.
-            </AdminEmpty>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {recentMessages.map((msg: MessageItem) => (
-                <Link key={msg.id} href="/admin/messages" className="admin-inquiry">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-                    <strong style={{ fontSize: 13.5, color: '#fff' }}>{msg.name}</strong>
-                    <span className="admin-feed-time">
-                      <RelativeTime iso={msg.created_at} />
-                    </span>
-                  </div>
-                  <div className="admin-feed-sub" style={{ color: 'var(--admin-accent)' }}>
-                    {msg.email} {msg.subject ? `· ${msg.subject}` : ''}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </AdminCard>
-      </div>
     </div>
   )
 }

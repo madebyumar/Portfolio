@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { adminToast } from '@/components/admin/feedback'
 import { MessageSquareQuote, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 import {
@@ -13,7 +13,9 @@ import {
   AdminToolbar,
   matchesQuery,
   persistOrder,
+  removeWithUndo,
   useEditor,
+  useFlip,
   useSortable,
 } from '@/components/admin/kit'
 
@@ -108,15 +110,14 @@ export default function AdminTestimonialsPage() {
     void fetchItems()
   }
 
-  const handleDelete = async (t: TestimonialItem) => {
-    if (!(await adminConfirm(`Delete the testimonial from ${t.author}?`))) return
-    const { error } = await supabase.from('testimonials').delete().eq('id', t.id)
-    if (error) adminToast(error.message, 'err')
-    else {
-      setItems((list) => list.filter((x) => x.id !== t.id))
-      adminToast('Deleted')
-    }
-  }
+  const handleDelete = (t: TestimonialItem) =>
+    removeWithUndo({
+      items: [t],
+      list: items,
+      setList: setItems,
+      message: `Testimonial from ${t.author} deleted`,
+      commit: (ids) => supabase.from('testimonials').delete().in('id', ids),
+    })
 
   const toggleFeatured = async (t: TestimonialItem) => {
     const value = !t.is_featured
@@ -129,6 +130,7 @@ export default function AdminTestimonialsPage() {
   }
 
   const visible = items.filter((t) => (!featuredOnly || t.is_featured) && matchesQuery(query, t.quote, t.author, t.role_title, t.company))
+  const flipRef = useFlip<HTMLDivElement>(visible.map((v) => v.id).join(','))
   const { itemProps, handleProps } = useSortable(
     items,
     async (next) => {
@@ -168,9 +170,9 @@ export default function AdminTestimonialsPage() {
       ) : visible.length === 0 ? (
         <AdminEmpty icon={<MessageSquareQuote size={22} />}>Nothing matches these filters.</AdminEmpty>
       ) : (
-        <div className="admin-quote-grid">
+        <div className="admin-quote-grid" ref={flipRef}>
           {visible.map((t) => (
-            <article key={t.id} className={['admin-quote', t.is_featured ? 'is-featured' : ''].join(' ')} {...itemProps(t.id)}>
+            <article key={t.id} data-flip-id={t.id} className={['admin-quote', t.is_featured ? 'is-featured' : ''].join(' ')} {...itemProps(t.id)}>
               <span className="admin-quote-mark" aria-hidden="true">
                 &ldquo;
               </span>
@@ -202,7 +204,7 @@ export default function AdminTestimonialsPage() {
                   <AdminButton className="admin-btn-sm" onClick={() => openEdit(t)}>
                     <Pencil size={12} /> Edit
                   </AdminButton>
-                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(t)} aria-label="Delete">
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => handleDelete(t)} aria-label="Delete">
                     <Trash2 size={13} />
                   </AdminButton>
                 </div>

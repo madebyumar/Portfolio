@@ -58,6 +58,7 @@ export default function AdminAppearancePage() {
     }
     setSavedId(paletteId)
     setSaving(false)
+    window.dispatchEvent(new CustomEvent('admin:palette-changed', { detail: paletteId }))
     adminToast(`${getPalette(paletteId).name} is now live on your site`)
   }
 

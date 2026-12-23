@@ -110,15 +110,15 @@ export function OverviewLiveStats({
 
   return (
     <div className="admin-stat-grid">
-      <AdminStat icon={<Eye size={16} color="rgba(255,255,255,0.4)" />} label="Visits 24h" value={visitsToday} trend={visitTrend} />
-      <AdminStat icon={<Radio size={16} color="rgba(255,255,255,0.4)" />} label="Active now" value={activeNow} live meta="Last 5 minutes" />
+      <AdminStat icon={<Eye size={16} />} label="Visits 24h" value={visitsToday} trend={visitTrend} />
+      <AdminStat icon={<Radio size={16} />} label="Active now" value={activeNow} live meta="Last 5 minutes" />
       <AdminStat
-        icon={<MousePointerClick size={16} color="rgba(255,255,255,0.4)" />}
+        icon={<MousePointerClick size={16} />}
         label="Conversions 24h"
         value={conversionsToday}
         trend={eventTrend}
       />
-      <AdminStat icon={<Inbox size={16} color="rgba(255,255,255,0.4)" />} label="Latest visitor" value="">
+      <AdminStat icon={<Inbox size={16} />} label="Latest visitor" value="">
         <div className="admin-stat-latest" suppressHydrationWarning>
           {latestLine}
         </div>

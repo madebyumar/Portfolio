@@ -1,11 +1,11 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { adminToast } from '@/components/admin/feedback'
 import { Archive, Copy, ExternalLink, Inbox, Mail, MailOpen, RefreshCw, Trash2 } from 'lucide-react'
 import { AdminBadge, AdminButton, AdminChip, AdminEmpty, AdminPageHeader, AdminSkeleton, RelativeTime } from '@/components/admin/ui'
-import { AdminAvatar, AdminToolbar, matchesQuery } from '@/components/admin/kit'
+import { AdminAvatar, AdminBulkBar, AdminCheckbox, AdminToolbar, matchesQuery, removeWithUndo, useSelection } from '@/components/admin/kit'
 
 interface ContactMessage {
   id: string
@@ -72,12 +72,23 @@ export default function AdminMessagesPage() {
   const [query, setQuery] = useState('')
 
   const supabase = useMemo(() => createClient(), [])
+  const deepLinked = useRef(false)
 
   const fetchMessages = useCallback(
     async (quiet = false) => {
       if (!quiet) setLoading(true)
       const { data, error } = await supabase.from('contact_messages').select('*').order('created_at', { ascending: false })
-      if (!error && data) setMessages(data)
+      if (!error && data) {
+        setMessages(data)
+        // Deep link from search / notifications: /admin/messages?id=<id>
+        const wanted = new URLSearchParams(window.location.search).get('id')
+        if (wanted && !deepLinked.current && data.some((m: ContactMessage) => m.id === wanted)) {
+          deepLinked.current = true
+          setFilter('all')
+          setSelectedId(wanted)
+          window.history.replaceState(null, '', window.location.pathname)
+        }
+      }
       setLoading(false)
     },
     [supabase]
@@ -113,17 +124,36 @@ export default function AdminMessagesPage() {
     [supabase]
   )
 
-  const handleDelete = async (msg: ContactMessage) => {
-    if (!(await adminConfirm(`Delete the inquiry from ${msg.name}? This can't be undone.`))) return
-    const { error } = await supabase.from('contact_messages').delete().eq('id', msg.id)
+  const deleteMany = (items: ContactMessage[]) => {
+    const ids = new Set(items.map((m) => m.id))
+    if (selectedId && ids.has(selectedId)) setSelectedId(null)
+    removeWithUndo({
+      items,
+      list: messages,
+      setList: setMessages,
+      message: items.length === 1 ? `Inquiry from ${items[0].name} deleted` : `${items.length} inquiries deleted`,
+      commit: async (idList) => {
+        const res = await supabase.from('contact_messages').delete().in('id', idList)
+        notifyChanged()
+        return res
+      },
+    })
+  }
+  const handleDelete = (msg: ContactMessage) => deleteMany([msg])
+
+  const bulkStatus = async (items: ContactMessage[], status: Status) => {
+    const ids = new Set(items.map((m) => m.id))
+    const is_read = status !== 'new'
+    const before = new Map(items.map((m) => [m.id, m]))
+    setMessages((list) => list.map((m) => (ids.has(m.id) ? { ...m, status, is_read } : m)))
+    const { error } = await supabase.from('contact_messages').update({ status, is_read }).in('id', [...ids])
     if (error) {
       adminToast(error.message, 'err')
+      setMessages((list) => list.map((m) => before.get(m.id) || m))
       return
     }
-    setMessages((list) => list.filter((m) => m.id !== msg.id))
-    if (selectedId === msg.id) setSelectedId(null)
     notifyChanged()
-    adminToast('Inquiry deleted')
+    adminToast(`${items.length} ${items.length === 1 ? 'inquiry' : 'inquiries'} ${status === 'archived' ? 'archived' : status === 'new' ? 'marked unread' : `marked ${status}`}`)
   }
 
   const open = useCallback(
@@ -194,6 +224,29 @@ export default function AdminMessagesPage() {
     document.querySelector('.admin-inbox-item.is-active')?.scrollIntoView({ block: 'nearest' })
   }, [selectedId])
 
+  const selection = useSelection(visible.map((m) => m.id))
+  const selectedItems = messages.filter((m) => selection.ids.includes(m.id))
+  const runBulk = (fn: () => void) => {
+    fn()
+    selection.clear()
+  }
+
+  // Opened from Ctrl+K search or the notification bell while on this page.
+  const openByIdRef = useRef<(id: string) => void>(() => undefined)
+  useEffect(() => {
+    openByIdRef.current = (id: string) => {
+      const target = messages.find((m) => m.id === id)
+      if (!target) return
+      setFilter('all')
+      open(target)
+    }
+  })
+  useEffect(() => {
+    const onOpen = (e: Event) => openByIdRef.current((e as CustomEvent<string>).detail)
+    window.addEventListener('admin:open', onOpen)
+    return () => window.removeEventListener('admin:open', onOpen)
+  }, [])
+
   const copyEmail = async (email: string) => {
     await navigator.clipboard.writeText(email)
     adminToast('Email copied')
@@ -217,7 +270,22 @@ export default function AdminMessagesPage() {
         }
       />
 
-      <AdminToolbar search={query} onSearch={setQuery} placeholder="Search name, email, message…" count={`${visible.length} shown`}>
+      <AdminToolbar
+        search={query}
+        onSearch={setQuery}
+        placeholder="Search name, email, message…"
+        count={`${visible.length} shown`}
+        right={
+          visible.length ? (
+            <AdminCheckbox
+              checked={selection.allOn}
+              indeterminate={selection.count > 0 && !selection.allOn}
+              onChange={selection.toggleAll}
+              label="Select all"
+            />
+          ) : null
+        }
+      >
         {(
           [
             ['inbox', 'Inbox'],
@@ -250,8 +318,11 @@ export default function AdminMessagesPage() {
             {visible.map((m, i) => {
               const s = statusOf(m)
               return (
+                <div key={m.id} className={['admin-inbox-entry', selection.has(m.id) ? 'is-selected' : ''].join(' ')}>
+                <span className="admin-inbox-check">
+                  <AdminCheckbox checked={selection.has(m.id)} onChange={() => selection.toggle(m.id)} label={`Select inquiry from ${m.name}`} />
+                </span>
                 <button
-                  key={m.id}
                   type="button"
                   role="option"
                   aria-selected={m.id === selectedId}
@@ -271,6 +342,7 @@ export default function AdminMessagesPage() {
                     <AdminBadge tone={STATUS_TONE[s]}>{s}</AdminBadge>
                   </div>
                 </button>
+                </div>
               )
             })}
           </div>
@@ -363,6 +435,20 @@ export default function AdminMessagesPage() {
           )}
         </div>
       )}
+      <AdminBulkBar count={selection.count} onClear={selection.clear}>
+        <AdminButton className="admin-btn-sm" onClick={() => runBulk(() => void bulkStatus(selectedItems, 'read'))}>
+          <MailOpen size={13} /> Mark read
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" onClick={() => runBulk(() => void bulkStatus(selectedItems, 'new'))}>
+          <Mail size={13} /> Mark unread
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" onClick={() => runBulk(() => void bulkStatus(selectedItems, 'archived'))}>
+          <Archive size={13} /> Archive
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" variant="danger" onClick={() => runBulk(() => deleteMany(selectedItems))}>
+          <Trash2 size={13} /> Delete
+        </AdminButton>
+      </AdminBulkBar>
     </div>
   )
 }

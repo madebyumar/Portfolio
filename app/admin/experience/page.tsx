@@ -2,10 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { adminToast } from '@/components/admin/feedback'
 import { Clock, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { AdminButton, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
-import { AdminDrawer, AdminToolbar, matchesQuery, persistOrder, useEditor, useSortable } from '@/components/admin/kit'
+import { AdminDrawer, AdminToolbar, matchesQuery, persistOrder, removeWithUndo, useEditor, useFlip, useSortable } from '@/components/admin/kit'
 
 interface ExperienceItem {
   id: string
@@ -98,17 +98,17 @@ export default function AdminExperiencePage() {
     void fetchExperiences()
   }
 
-  const handleDelete = async (x: ExperienceItem) => {
-    if (!(await adminConfirm(`Delete "${x.role}" at ${x.company} from your timeline?`))) return
-    const { error } = await supabase.from('experiences').delete().eq('id', x.id)
-    if (error) adminToast(error.message, 'err')
-    else {
-      setExperiences((list) => list.filter((i) => i.id !== x.id))
-      adminToast('Deleted')
-    }
-  }
+  const handleDelete = (x: ExperienceItem) =>
+    removeWithUndo({
+      items: [x],
+      list: experiences,
+      setList: setExperiences,
+      message: `“${x.role}” removed from your timeline`,
+      commit: (ids) => supabase.from('experiences').delete().in('id', ids),
+    })
 
   const visible = experiences.filter((x) => matchesQuery(query, x.role, x.company, x.period, x.location, x.bullets))
+  const flipRef = useFlip<HTMLDivElement>(visible.map((v) => v.id).join(','))
   const { itemProps, handleProps } = useSortable(
     experiences,
     async (next) => {
@@ -141,9 +141,9 @@ export default function AdminExperiencePage() {
       ) : visible.length === 0 ? (
         <AdminEmpty icon={<Clock size={22} />}>Nothing matches “{query}”.</AdminEmpty>
       ) : (
-        <div className="admin-timeline">
+        <div className="admin-timeline" ref={flipRef}>
           {visible.map((x) => (
-            <div key={x.id} className="admin-timeline-item" {...itemProps(x.id)}>
+            <div key={x.id} data-flip-id={x.id} className="admin-timeline-item" {...itemProps(x.id)}>
               <span className="admin-timeline-dot" aria-hidden="true" />
               <div className="admin-timeline-card">
                 <button {...handleProps(x.id)} />
@@ -173,7 +173,7 @@ export default function AdminExperiencePage() {
                   <AdminButton className="admin-btn-sm" onClick={() => openEdit(x)}>
                     <Pencil size={12} /> Edit
                   </AdminButton>
-                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(x)} aria-label="Delete">
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => handleDelete(x)} aria-label="Delete">
                     <Trash2 size={13} />
                   </AdminButton>
                 </div>

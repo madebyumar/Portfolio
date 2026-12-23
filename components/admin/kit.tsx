@@ -1,10 +1,10 @@
 'use client'
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { AlertCircle, CheckCircle2, GripVertical, Info, LayoutGrid, List, Search, X } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { adminConfirm, adminToast } from './feedback'
+import { adminConfirm, adminToast, adminUndoableDelete } from './feedback'
 
 /* ------------------------------------------------------------------ */
 /* Editor state: form + "has it changed since opening?"                */
@@ -137,6 +137,7 @@ export function AdminDrawer({
     <div className={['admin-drawer-overlay', leaving ? 'is-leaving' : ''].join(' ')} onMouseDown={() => void requestClose()}>
       <div
         className={['admin-drawer', `is-${size}`, preview ? 'has-preview' : ''].join(' ')}
+        style={leaving ? undefined : ({ viewTransitionName: 'admin-editor' } as React.CSSProperties)}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -439,10 +440,35 @@ export function AdminSaveBar({
 }) {
   useUnsavedGuard(dirty)
   useSaveShortcut(dirty, onSave)
+  const [justSaved, setJustSaved] = useState(false)
+  const wasSaving = useRef(false)
+  useEffect(() => {
+    const finished = wasSaving.current && !saving && !dirty
+    wasSaving.current = Boolean(saving)
+    if (!finished) return
+    const on = setTimeout(() => setJustSaved(true), 0)
+    const off = setTimeout(() => setJustSaved(false), 1800)
+    return () => {
+      clearTimeout(on)
+      clearTimeout(off)
+    }
+  }, [saving, dirty])
+  const showSaved = justSaved && !dirty && !saving
   return (
-    <div className={['admin-savebar', dirty || saving ? 'is-visible' : ''].join(' ')} aria-hidden={!dirty && !saving}>
-      <span className="admin-savebar-dot" />
-      <span className="admin-savebar-label">{saving ? 'Saving changes…' : label}</span>
+    <div
+      className={['admin-savebar', dirty || saving || showSaved ? 'is-visible' : '', showSaved ? 'is-saved' : ''].join(' ')}
+      aria-hidden={!dirty && !saving && !showSaved}
+    >
+      {showSaved ? (
+        <span className="admin-savebar-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </span>
+      ) : (
+        <span className="admin-savebar-dot" />
+      )}
+      <span className="admin-savebar-label">{showSaved ? 'All changes saved' : saving ? 'Saving changes…' : label}</span>
       <span className="admin-savebar-hint">
         <kbd>Ctrl</kbd>
         <kbd>S</kbd>
@@ -580,4 +606,287 @@ export function SerpPreview({ title, description, url }: { title: string; descri
       <div className="admin-serp-desc">{description || 'Add a meta description to control how this page appears in search results.'}</div>
     </div>
   )
+}
+
+/* ------------------------------------------------------------------ */
+/* FLIP: rows glide to their new position when the list reorders       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Attach the returned ref to a list container and put `data-flip-id` on each
+ * child. Whenever `signature` changes, children animate from their old spot.
+ */
+export function useFlip<T extends HTMLElement>(signature: string) {
+  const ref = useRef<T>(null)
+  const prev = useRef(new Map<string, { x: number; y: number }>())
+  useLayoutEffect(() => {
+    const root = ref.current
+    if (!root) return
+    const base = root.getBoundingClientRect()
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const next = new Map<string, { x: number; y: number }>()
+    root.querySelectorAll<HTMLElement>('[data-flip-id]').forEach((el) => {
+      const id = el.dataset.flipId as string
+      const r = el.getBoundingClientRect()
+      const pos = { x: r.left - base.left, y: r.top - base.top }
+      next.set(id, pos)
+      const old = prev.current.get(id)
+      if (!old || reduce) return
+      const dx = old.x - pos.x
+      const dy = old.y - pos.y
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
+        duration: 380,
+        easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.05)',
+      })
+    })
+    prev.current = next
+  }, [signature])
+  return ref
+}
+
+/* ------------------------------------------------------------------ */
+/* Multi-select + floating bulk action bar                              */
+/* ------------------------------------------------------------------ */
+
+export function useSelection(visibleIds: string[]) {
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  // Only count ids that are still visible (filters may hide some).
+  const active = visibleIds.filter((id) => selected.has(id))
+  const toggle = useCallback((id: string) => {
+    setSelected((s) => {
+      const next = new Set(s)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+  const allOn = visibleIds.length > 0 && active.length === visibleIds.length
+  const toggleAll = () => setSelected(allOn ? new Set() : new Set(visibleIds))
+  const clear = useCallback(() => setSelected(new Set()), [])
+  return { ids: active, count: active.length, has: (id: string) => selected.has(id), toggle, toggleAll, allOn, clear }
+}
+
+export function AdminCheckbox({
+  checked,
+  onChange,
+  label,
+  indeterminate,
+}: {
+  checked: boolean
+  onChange: () => void
+  label: string
+  indeterminate?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={indeterminate ? 'mixed' : checked}
+      aria-label={label}
+      className={['admin-check', checked ? 'is-on' : '', indeterminate ? 'is-mixed' : ''].join(' ')}
+      onClick={(e) => {
+        e.stopPropagation()
+        onChange()
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        {indeterminate ? <path d="M4 8h8" /> : <path d="M3.5 8.5l3 3 6-7" />}
+      </svg>
+    </button>
+  )
+}
+
+export function AdminBulkBar({ count, onClear, children }: { count: number; onClear: () => void; children: React.ReactNode }) {
+  const target = useAdminPortalTarget()
+  useEffect(() => {
+    if (!count) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.admin-drawer-overlay, .admin-dialog-overlay')) onClear()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [count, onClear])
+  if (!target) return null
+  return createPortal(
+    <div className={['admin-bulkbar', count ? 'is-visible' : ''].join(' ')} aria-hidden={!count} role="toolbar" aria-label="Bulk actions">
+      <span className="admin-bulkbar-count">
+        <strong key={count}>{count}</strong> selected
+      </span>
+      <div className="admin-bulkbar-actions">{children}</div>
+      <button type="button" className="admin-icon-btn" aria-label="Clear selection" onClick={onClear} tabIndex={count ? 0 : -1}>
+        <X size={15} />
+      </button>
+    </div>,
+    target
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Autosaved drafts (browser storage) for editors                       */
+/* ------------------------------------------------------------------ */
+
+interface StoredDraft<T> {
+  form: T
+  at: number
+}
+
+/**
+ * While `active` (editor open with changes), the form is saved to
+ * localStorage under `key`. When the editor opens with a draft waiting,
+ * `pending` holds it so the user can restore or discard it.
+ */
+export function useDraft<T>(key: string | null, form: T, setForm: (f: T) => void, active: boolean) {
+  const storageKey = key ? `admin-draft-${key}` : null
+  const [pending, setPending] = useState<StoredDraft<T> | null>(null)
+  const [checked, setChecked] = useState<string | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const formRef = useRef(form)
+  useEffect(() => {
+    formRef.current = form
+  })
+
+  useEffect(() => {
+    if (!storageKey) return
+    const t = setTimeout(() => {
+      let found: StoredDraft<T> | null = null
+      try {
+        const raw = window.localStorage.getItem(storageKey)
+        if (raw) found = JSON.parse(raw) as StoredDraft<T>
+      } catch {
+        found = null
+      }
+      if (found && JSON.stringify(found.form) === JSON.stringify(formRef.current)) {
+        window.localStorage.removeItem(storageKey)
+        found = null
+      }
+      setPending(found)
+      setSavedAt(null)
+      setChecked(storageKey)
+    }, 0)
+    return () => clearTimeout(t)
+  }, [storageKey])
+
+  useEffect(() => {
+    if (!storageKey || checked !== storageKey || pending || !active) return
+    const t = setTimeout(() => {
+      const at = Date.now()
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify({ form, at }))
+        setSavedAt(at)
+      } catch {
+        // Storage full or blocked: drafts are best-effort.
+      }
+    }, 900)
+    return () => clearTimeout(t)
+  }, [storageKey, checked, pending, active, form])
+
+  const clear = useCallback(() => {
+    if (storageKey) window.localStorage.removeItem(storageKey)
+    setPending(null)
+    setSavedAt(null)
+  }, [storageKey])
+
+  const restore = useCallback(() => {
+    if (!pending) return
+    setForm(pending.form)
+    setPending(null)
+    adminToast('Draft restored')
+  }, [pending, setForm])
+
+  return { pending, savedAt, restore, discard: clear, clear }
+}
+
+export interface DraftState {
+  pending: { at: number } | null
+  savedAt: number | null
+  restore: () => void
+  discard: () => void
+}
+
+export function DraftNotice({ draft }: { draft: DraftState }) {
+  if (draft.pending) {
+    return (
+      <div className="admin-alert admin-alert-info admin-draft-banner" role="status">
+        <Info size={16} />
+        <span>
+          You have an unsaved draft from {new Date(draft.pending.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.
+        </span>
+        <button type="button" className="admin-btn admin-btn-sm admin-btn-primary" onClick={draft.restore}>
+          Restore
+        </button>
+        <button type="button" className="admin-btn admin-btn-sm admin-btn-ghost" onClick={draft.discard}>
+          Discard
+        </button>
+      </div>
+    )
+  }
+  if (draft.savedAt) {
+    return (
+      <div className="admin-draft-saved" key={draft.savedAt}>
+        <CheckCircle2 size={12} /> Draft saved in this browser at{' '}
+        {new Date(draft.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+      </div>
+    )
+  }
+  return null
+}
+
+/* ------------------------------------------------------------------ */
+/* View transition: morph a clicked card into the editor               */
+/* ------------------------------------------------------------------ */
+
+type ViewTransitionDoc = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }
+
+/**
+ * Runs `open` inside a View Transition so `from` (the clicked card) morphs
+ * into the editor drawer. Falls back to a plain call where unsupported.
+ */
+export function openWithTransition(from: Element | null, open: () => void) {
+  const doc = document as ViewTransitionDoc
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!doc.startViewTransition || !(from instanceof HTMLElement) || reduce) {
+    open()
+    return
+  }
+  from.style.setProperty('view-transition-name', 'admin-editor')
+  document.documentElement.dataset.adminVt = '1'
+  const vt = doc.startViewTransition(() => {
+    from.style.removeProperty('view-transition-name')
+    flushSync(open)
+  })
+  vt.finished.finally(() => {
+    delete document.documentElement.dataset.adminVt
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* Remove rows from a list with an Undo toast                           */
+/* ------------------------------------------------------------------ */
+
+export function removeWithUndo<T extends { id: string }>({
+  items,
+  list,
+  setList,
+  message,
+  commit,
+}: {
+  items: T[]
+  list: T[]
+  setList: React.Dispatch<React.SetStateAction<T[]>>
+  message: string
+  commit: (ids: string[]) => PromiseLike<{ error: { message: string } | null }>
+}) {
+  if (!items.length) return
+  const ids = new Set(items.map((i) => i.id))
+  const order = new Map(list.map((x, i) => [x.id, i]))
+  adminUndoableDelete({
+    message,
+    remove: () => setList((l) => l.filter((x) => !ids.has(x.id))),
+    restore: () =>
+      setList((l) =>
+        [...l.filter((x) => !ids.has(x.id)), ...items].sort((a, b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1))
+      ),
+    commit: async () => await commit([...ids]),
+  })
 }

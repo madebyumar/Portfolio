@@ -3,21 +3,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { renderMarkdown } from '@/lib/markdown'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { ExternalLink, Eye, FileText, ImageIcon, PenLine, Pencil, Plus, Trash2 } from 'lucide-react'
+import { adminCelebrate, adminToast } from '@/components/admin/feedback'
+import { AdminImageInput } from '@/components/admin/media-picker'
+import { useMarkdownEditor } from '@/components/admin/markdown-toolbar'
+import { EyeOff, ExternalLink, Eye, FileText, ImageIcon, PenLine, Pencil, Plus, Trash2 } from 'lucide-react'
 import { AdminBadge, AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
 import {
   AdminAlert,
+  AdminBulkBar,
+  AdminCheckbox,
   AdminCounter,
   AdminDrawer,
   AdminSwitch,
   AdminTabs,
   AdminToolbar,
   AdminViewToggle,
+  DraftNotice,
   SerpPreview,
   matchesQuery,
+  openWithTransition,
+  removeWithUndo,
   slugify,
+  useDraft,
   useEditor,
+  useSelection,
   useViewMode,
 } from '@/components/admin/kit'
 
@@ -82,6 +91,9 @@ export default function AdminBlogsPage() {
   const [contentTab, setContentTab] = useState<'write' | 'preview'>('write')
   const editor = useEditor<BlogForm>(EMPTY_FORM)
   const { form, patch } = editor
+  const contentRef = useRef<HTMLTextAreaElement>(null)
+  const md = useMarkdownEditor(contentRef, form.content, (content) => patch({ content }))
+  const draft = useDraft<BlogForm>(editor.open ? `blog-${editing?.id || 'new'}` : null, form, editor.setForm, editor.dirty)
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -137,14 +149,31 @@ export default function AdminBlogsPage() {
     })
   }
 
+  // Opened from Ctrl+K search while already on this page.
+  const openByIdRef = useRef<(id: string) => void>(() => undefined)
+  useEffect(() => {
+    openByIdRef.current = (id: string) => {
+      const target = blogs.find((x) => x.id === id)
+      if (target) openEdit(target)
+    }
+  })
+  useEffect(() => {
+    const onOpen = (e: Event) => openByIdRef.current((e as CustomEvent<string>).detail)
+    window.addEventListener('admin:open', onOpen)
+    return () => window.removeEventListener('admin:open', onOpen)
+  }, [])
+
   // Opened from Overview quick actions / Ctrl+K with ?new=1.
   const autoOpened = useRef(false)
   useEffect(() => {
     if (loading || autoOpened.current) return
-    if (new URLSearchParams(window.location.search).get('new') !== '1') return
+    const params = new URLSearchParams(window.location.search)
+    const editId = params.get('edit')
+    const target = editId ? blogs.find((b) => b.id === editId) : null
+    if (params.get('new') !== '1' && !target) return
     autoOpened.current = true
     window.history.replaceState(null, '', window.location.pathname)
-    const timer = setTimeout(() => openAdd(), 0)
+    const timer = setTimeout(() => (target ? openEdit(target) : openAdd()), 0)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading])
@@ -179,34 +208,40 @@ export default function AdminBlogsPage() {
       adminToast(error.message, 'err')
       return
     }
+    draft.clear()
     editor.close()
     adminToast(editing ? 'Article updated' : 'Article created')
+    if (form.is_published && (!editing || !editing.is_published)) adminCelebrate()
     void fetchBlogs()
   }
 
-  const handleDelete = async (b: BlogPost) => {
-    if (!(await adminConfirm(`Move "${b.title}" to trash? It disappears from the blog.`, { confirmLabel: 'Move to trash' }))) return
-    const { error } = await supabase
-      .from('blogs')
-      .update({ deleted_at: new Date().toISOString(), is_published: false })
-      .eq('id', b.id)
-    if (error) adminToast(error.message, 'err')
-    else {
-      setBlogs((list) => list.filter((x) => x.id !== b.id))
-      adminToast('Moved to trash')
-    }
+  const trash = (items: BlogPost[]) => {
+    removeWithUndo({
+      items,
+      list: blogs,
+      setList: setBlogs,
+      message: items.length === 1 ? `“${items[0].title}” moved to trash` : `${items.length} articles moved to trash`,
+      commit: (ids) => supabase.from('blogs').update({ deleted_at: new Date().toISOString(), is_published: false }).in('id', ids),
+    })
+    selection.clear()
   }
 
-  const togglePublished = async (b: BlogPost, value: boolean) => {
-    setBlogs((list) => list.map((x) => (x.id === b.id ? { ...x, is_published: value } : x)))
-    const { error } = await supabase.from('blogs').update({ is_published: value }).eq('id', b.id)
+  const setPublished = async (items: BlogPost[], value: boolean) => {
+    const ids = new Set(items.map((b) => b.id))
+    const before = new Map(items.map((b) => [b.id, b.is_published]))
+    setBlogs((list) => list.map((x) => (ids.has(x.id) ? { ...x, is_published: value } : x)))
+    const { error } = await supabase.from('blogs').update({ is_published: value }).in('id', [...ids])
     if (error) {
       adminToast(error.message, 'err')
-      setBlogs((list) => list.map((x) => (x.id === b.id ? { ...x, is_published: !value } : x)))
-    } else {
-      adminToast(value ? `“${b.title}” is now live` : `“${b.title}” moved to drafts`)
+      setBlogs((list) => list.map((x) => (ids.has(x.id) ? { ...x, is_published: before.get(x.id) ?? x.is_published } : x)))
+      return
     }
+    const label = items.length === 1 ? `“${items[0].title}”` : `${items.length} articles`
+    adminToast(value ? `${label} now live` : `${label} moved to drafts`)
+    if (value && items.some((b) => !b.is_published)) adminCelebrate()
   }
+
+  const togglePublished = (b: BlogPost, value: boolean) => setPublished([b], value)
 
   const counts = useMemo(
     () => ({
@@ -222,6 +257,11 @@ export default function AdminBlogsPage() {
     if (filter === 'draft' && b.is_published) return false
     return matchesQuery(query, b.title, b.slug, b.category, b.excerpt, b.tags)
   })
+
+  const selection = useSelection(visible.map((b) => b.id))
+  const selectedItems = blogs.filter((b) => selection.ids.includes(b.id))
+  const editFrom = (e: React.MouseEvent, b: BlogPost) =>
+    openWithTransition((e.currentTarget as HTMLElement).closest('.admin-tile, .admin-row'), () => openEdit(b))
 
   const stats = useMemo(() => writingStats(form.content), [form.content])
   const previewHtml = useMemo(() => (contentTab === 'preview' ? renderMarkdown(form.content) : ''), [contentTab, form.content])
@@ -250,7 +290,19 @@ export default function AdminBlogsPage() {
         onSearch={setQuery}
         placeholder="Search title, tag, category…"
         count={`${visible.length} of ${blogs.length}`}
-        right={<AdminViewToggle value={view} onChange={setView} />}
+        right={
+          <>
+            {visible.length ? (
+              <AdminCheckbox
+                checked={selection.allOn}
+                indeterminate={selection.count > 0 && !selection.allOn}
+                onChange={selection.toggleAll}
+                label="Select all"
+              />
+            ) : null}
+            <AdminViewToggle value={view} onChange={setView} />
+          </>
+        }
       >
         {(['all', 'published', 'draft'] as Filter[]).map((f) => (
           <AdminChip key={f} active={filter === f} onClick={() => setFilter(f)}>
@@ -280,9 +332,12 @@ export default function AdminBlogsPage() {
       ) : view === 'grid' ? (
         <div className="admin-tile-grid">
           {visible.map((b) => (
-            <div key={b.id} className="admin-tile">
+            <div key={b.id} className={['admin-tile', selection.has(b.id) ? 'is-selected' : ''].join(' ')}>
               <div className="admin-tile-media" style={b.cover_img ? { backgroundImage: `url(${b.cover_img})` } : undefined}>
                 {!b.cover_img ? <ImageIcon size={26} /> : null}
+                <span className="admin-tile-check">
+                  <AdminCheckbox checked={selection.has(b.id)} onChange={() => selection.toggle(b.id)} label={`Select ${b.title}`} />
+                </span>
                 <div className="admin-tile-badges">
                   <AdminBadge tone={b.is_published ? 'ok' : 'default'}>{b.is_published ? 'Live' : 'Draft'}</AdminBadge>
                   <AdminBadge>{b.read_time}</AdminBadge>
@@ -301,10 +356,10 @@ export default function AdminBlogsPage() {
                   <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/blog/${b.slug}`} target="_blank" rel="noreferrer" title="View live">
                     <ExternalLink size={13} />
                   </a>
-                  <AdminButton className="admin-btn-sm" onClick={() => openEdit(b)}>
+                  <AdminButton className="admin-btn-sm" onClick={(e) => editFrom(e, b)}>
                     <Pencil size={12} /> Edit
                   </AdminButton>
-                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(b)} aria-label="Delete">
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => trash([b])} aria-label="Delete">
                     <Trash2 size={13} />
                   </AdminButton>
                 </div>
@@ -315,7 +370,8 @@ export default function AdminBlogsPage() {
       ) : (
         <div className="admin-list">
           {visible.map((b) => (
-            <div key={b.id} className="admin-row">
+            <div key={b.id} className={['admin-row', selection.has(b.id) ? 'is-selected' : ''].join(' ')}>
+              <AdminCheckbox checked={selection.has(b.id)} onChange={() => selection.toggle(b.id)} label={`Select ${b.title}`} />
               <div className="admin-thumb" style={b.cover_img ? { backgroundImage: `url(${b.cover_img})` } : undefined}>
                 {!b.cover_img ? <FileText size={18} /> : null}
               </div>
@@ -330,10 +386,10 @@ export default function AdminBlogsPage() {
                 <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/blog/${b.slug}`} target="_blank" rel="noreferrer" title="View live">
                   <ExternalLink size={13} />
                 </a>
-                <AdminButton className="admin-btn-sm" onClick={() => openEdit(b)}>
+                <AdminButton className="admin-btn-sm" onClick={(e) => editFrom(e, b)}>
                   <Pencil size={12} /> Edit
                 </AdminButton>
-                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(b)} aria-label="Delete">
+                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => trash([b])} aria-label="Delete">
                   <Trash2 size={13} />
                 </AdminButton>
               </div>
@@ -342,11 +398,26 @@ export default function AdminBlogsPage() {
         </div>
       )}
 
+      <AdminBulkBar count={selection.count} onClear={selection.clear}>
+        <AdminButton className="admin-btn-sm" onClick={() => void setPublished(selectedItems, true)}>
+          <Eye size={13} /> Publish
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" onClick={() => void setPublished(selectedItems, false)}>
+          <EyeOff size={13} /> Unpublish
+        </AdminButton>
+        <AdminButton className="admin-btn-sm" variant="danger" onClick={() => trash(selectedItems)}>
+          <Trash2 size={13} /> Delete
+        </AdminButton>
+      </AdminBulkBar>
+
       <AdminDrawer
         open={editor.open}
         title={editing ? 'Edit article' : 'New article'}
         subtitle={editing ? `/blog/${editing.slug}` : 'Markdown supported'}
-        onClose={editor.close}
+        onClose={() => {
+          if (!draft.pending) draft.clear()
+          editor.close()
+        }}
         onSubmit={handleSave}
         dirty={editor.dirty}
         saving={saving}
@@ -384,6 +455,7 @@ export default function AdminBlogsPage() {
           </>
         }
       >
+        <DraftNotice draft={draft} />
         <div className="admin-form-grid">
           <AdminField label="Article title" required className="admin-col-span">
             <input
@@ -419,8 +491,8 @@ export default function AdminBlogsPage() {
           <AdminField label="Tags" hint="Comma separated">
             <input className="admin-input" placeholder="Laravel, REST API, Architecture" value={form.tags} onChange={(e) => patch({ tags: e.target.value })} />
           </AdminField>
-          <AdminField label="Cover image URL">
-            <input className="admin-input" placeholder="https://… or /images/blog/article.svg" value={form.cover_img} onChange={(e) => patch({ cover_img: e.target.value })} />
+          <AdminField label="Cover image" className="admin-col-span">
+            <AdminImageInput value={form.cover_img} onChange={(url) => patch({ cover_img: url })} placeholder="https://… or /images/blog/article.svg" />
           </AdminField>
         </div>
 
@@ -439,13 +511,18 @@ export default function AdminBlogsPage() {
             onChange={setContentTab}
           />
           {contentTab === 'write' ? (
-            <textarea
-              className="admin-textarea admin-textarea-code"
-              required
-              value={form.content}
-              onChange={(e) => patch({ content: e.target.value })}
-              spellCheck
-            />
+            <div className="admin-md-editor">
+              {md.toolbar}
+              <textarea
+                ref={contentRef}
+                className="admin-textarea admin-textarea-code"
+                required
+                value={form.content}
+                onChange={(e) => patch({ content: e.target.value })}
+                spellCheck
+                {...md.textareaProps}
+              />
+            </div>
           ) : (
             <div className="admin-md admin-tab-panel" dangerouslySetInnerHTML={{ __html: previewHtml }} />
           )}
@@ -469,8 +546,8 @@ export default function AdminBlogsPage() {
         <AdminField label="SEO description" aside={<AdminCounter value={form.meta_description} max={160} ideal={120} />} hint="Falls back to the excerpt">
           <textarea className="admin-textarea" style={{ minHeight: 70 }} value={form.meta_description} onChange={(e) => patch({ meta_description: e.target.value })} />
         </AdminField>
-        <AdminField label="OG image URL">
-          <input className="admin-input" value={form.og_image} onChange={(e) => patch({ og_image: e.target.value })} />
+        <AdminField label="Social share image" hint="Falls back to the cover image">
+          <AdminImageInput value={form.og_image} onChange={(url) => patch({ og_image: url })} />
         </AdminField>
 
         <div className="admin-form-divider">Visibility</div>

@@ -1,13 +1,18 @@
 /* Standardized admin design system */
 .admin-root {
   --admin-bg: #0a0a08;
+  --admin-ink: 255 255 255;
+  --admin-inset: #0c0c0a;
+  --admin-raised: #1a1a16;
+  --admin-glass: rgba(20, 20, 18, 0.96);
+  --admin-accent-soft: var(--admin-accent);
   --admin-surface: #121210;
   --admin-surface-2: #0d0d0b;
-  --admin-border: rgba(255, 255, 255, 0.08);
-  --admin-border-strong: rgba(255, 255, 255, 0.14);
+  --admin-border: rgb(var(--admin-ink) / 0.08);
+  --admin-border-strong: rgb(var(--admin-ink) / 0.14);
   --admin-text: #f5f5f0;
-  --admin-muted: rgba(255, 255, 255, 0.5);
-  --admin-muted-2: rgba(255, 255, 255, 0.35);
+  --admin-muted: rgb(var(--admin-ink) / 0.5);
+  --admin-muted-2: rgb(var(--admin-ink) / 0.35);
   --admin-accent: #d4ff3f;
   --admin-accent-ink: #0e0e0c;
   --admin-danger: #ff6b6b;
@@ -49,7 +54,7 @@
   align-items: center;
   gap: 8px;
   text-decoration: none;
-  color: #fff;
+  color: var(--admin-text);
 }
 
 .admin-brand-dot {
@@ -75,7 +80,7 @@
   font-family: var(--admin-mono);
   font-size: 11px;
   letter-spacing: 0.12em;
-  background: rgba(212, 255, 63, 0.12);
+  background: color-mix(in srgb, var(--admin-accent) 12%, transparent);
   color: var(--admin-accent);
   padding: 2px 8px;
   border-radius: 4px;
@@ -124,15 +129,15 @@
   border-radius: 6px;
   text-decoration: none;
   font-size: 13.5px;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgb(var(--admin-ink) / 0.72);
   position: relative;
   z-index: 1;
   transition: background 0.2s ease, color 0.2s ease;
 }
 
 .admin-nav-link:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
+  background: rgb(var(--admin-ink) / 0.05);
+  color: var(--admin-text);
 }
 
 .admin-nav-link.is-active {
@@ -236,7 +241,7 @@
 }
 
 .admin-btn:hover {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgb(var(--admin-ink) / 0.3);
 }
 
 .admin-btn:disabled {
@@ -257,7 +262,7 @@
 
 .admin-btn-danger {
   border-color: rgba(255, 80, 80, 0.35);
-  color: #ff8f8f;
+  color: var(--admin-red);
 }
 
 .admin-btn-danger:hover {
@@ -280,7 +285,7 @@
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(320px circle at var(--mx, -999px) var(--my, -999px), rgba(212, 255, 63, 0.08), transparent 45%),
+    radial-gradient(320px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--admin-accent) 8%, transparent), transparent 45%),
     var(--admin-surface);
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius);
@@ -320,7 +325,7 @@
 .admin-card {
   position: relative;
   background:
-    radial-gradient(480px circle at var(--mx, -999px) var(--my, -999px), rgba(212, 255, 63, 0.06), transparent 45%),
+    radial-gradient(480px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--admin-accent) 6%, transparent), transparent 45%),
     var(--admin-surface);
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius);
@@ -388,7 +393,7 @@
 .admin-table th {
   color: var(--admin-muted);
   font-weight: 500;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--admin-ink) / 0.02);
 }
 
 .admin-table tr:last-child td {
@@ -408,19 +413,19 @@
 }
 
 .admin-badge-ok {
-  border-color: rgba(212, 255, 63, 0.35);
+  border-color: color-mix(in srgb, var(--admin-accent) 35%, transparent);
   color: var(--admin-accent);
-  background: rgba(212, 255, 63, 0.08);
+  background: color-mix(in srgb, var(--admin-accent) 8%, transparent);
 }
 
 .admin-badge-warn {
   border-color: rgba(255, 180, 80, 0.35);
-  color: #ffb450;
+  color: var(--admin-amber);
 }
 
 .admin-badge-danger {
   border-color: rgba(255, 80, 80, 0.35);
-  color: #ff8f8f;
+  color: var(--admin-red);
 }
 
 .admin-filters {
@@ -442,8 +447,8 @@
 }
 
 .admin-chip.is-active {
-  background: rgba(212, 255, 63, 0.12);
-  border-color: rgba(212, 255, 63, 0.4);
+  background: color-mix(in srgb, var(--admin-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--admin-accent) 40%, transparent);
   color: var(--admin-accent);
 }
 
@@ -451,7 +456,7 @@
 .admin-select,
 .admin-textarea {
   width: 100%;
-  background: #0c0c0a;
+  background: var(--admin-inset);
   border: 1px solid var(--admin-border);
   border-radius: 6px;
   color: var(--admin-text);
@@ -490,14 +495,14 @@
 .admin-bar-track {
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--admin-ink) / 0.06);
   overflow: hidden;
 }
 
 .admin-bar-fill {
   height: 100%;
   width: var(--bar-w, 0%);
-  background: linear-gradient(90deg, rgba(212, 255, 63, 0.55), var(--admin-accent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--admin-accent) 55%, transparent), var(--admin-accent));
   border-radius: 999px;
   animation: admin-bar-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   transition: width 0.5s ease;
@@ -506,7 +511,7 @@
 .admin-bar-label {
   font-family: var(--admin-mono);
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgb(var(--admin-ink) / 0.8);
   margin-bottom: 4px;
 }
 
@@ -602,9 +607,9 @@
 }
 
 @keyframes admin-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(212, 255, 63, 0.55); }
-  70% { box-shadow: 0 0 0 8px rgba(212, 255, 63, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(212, 255, 63, 0); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--admin-accent) 55%, transparent); }
+  70% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--admin-accent) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--admin-accent) 0%, transparent); }
 }
 
 @keyframes admin-glow {
@@ -654,8 +659,8 @@
 .admin-content {
   position: relative;
   background:
-    radial-gradient(900px 420px at 85% -10%, rgba(212, 255, 63, 0.06), transparent 60%),
-    radial-gradient(700px 380px at -10% 110%, rgba(212, 255, 63, 0.035), transparent 60%);
+    radial-gradient(900px 420px at 85% -10%, color-mix(in srgb, var(--admin-accent) 6%, transparent), transparent 60%),
+    radial-gradient(700px 380px at -10% 110%, color-mix(in srgb, var(--admin-accent) 3.5%, transparent), transparent 60%);
 }
 
 .admin-content::before {
@@ -664,8 +669,8 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    linear-gradient(rgb(var(--admin-ink) / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--admin-ink) / 0.025) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 420px);
   -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 420px);
@@ -712,17 +717,17 @@
 .admin-page tbody tr:nth-child(6) { animation-delay: 200ms; }
 .admin-page tbody tr:nth-child(7) { animation-delay: 240ms; }
 .admin-page tbody tr:nth-child(n + 8) { animation-delay: 280ms; }
-.admin-page tbody tr:hover { background: rgba(212, 255, 63, 0.035); }
+.admin-page tbody tr:hover { background: color-mix(in srgb, var(--admin-accent) 3.5%, transparent); }
 
 /* --- Cards & stats ----------------------------------------------- */
 .admin-stat:hover {
   transform: translateY(-3px);
-  border-color: rgba(212, 255, 63, 0.28);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(212, 255, 63, 0.06);
+  border-color: color-mix(in srgb, var(--admin-accent) 28%, transparent);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35), 0 0 0 1px color-mix(in srgb, var(--admin-accent) 6%, transparent);
 }
 
 .admin-card:hover {
-  border-color: rgba(212, 255, 63, 0.2);
+  border-color: color-mix(in srgb, var(--admin-accent) 20%, transparent);
 }
 
 .admin-stat-label {
@@ -815,7 +820,7 @@
   right: 12px;
   border-radius: 6px;
   background: var(--admin-accent);
-  box-shadow: 0 6px 22px rgba(212, 255, 63, 0.22);
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--admin-accent) 22%, transparent);
   z-index: 0;
   pointer-events: none;
 }
@@ -875,7 +880,7 @@
 
 .admin-collapse-btn:hover {
   color: var(--admin-accent);
-  border-color: rgba(212, 255, 63, 0.35);
+  border-color: color-mix(in srgb, var(--admin-accent) 35%, transparent);
 }
 
 @media (min-width: 861px) {
@@ -968,7 +973,7 @@
   padding: 8px 10px 8px 12px;
   border: 1px solid var(--admin-border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--admin-ink) / 0.02);
   color: var(--admin-muted);
   font-family: var(--admin-mono);
   font-size: 12px;
@@ -985,9 +990,9 @@
 }
 
 .admin-search-trigger:hover {
-  border-color: rgba(212, 255, 63, 0.35);
+  border-color: color-mix(in srgb, var(--admin-accent) 35%, transparent);
   color: var(--admin-text);
-  background: rgba(212, 255, 63, 0.04);
+  background: color-mix(in srgb, var(--admin-accent) 4%, transparent);
 }
 
 .admin-root kbd {
@@ -996,7 +1001,7 @@
   padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid var(--admin-border-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--admin-ink) / 0.04);
   color: var(--admin-muted);
 }
 
@@ -1023,7 +1028,7 @@
   bottom: 0;
   left: 0;
   width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--admin-ink) / 0.55), transparent);
   transform: translateX(-120%) skewX(-20deg);
   pointer-events: none;
 }
@@ -1033,7 +1038,7 @@
 }
 
 .admin-btn-primary:hover {
-  box-shadow: 0 6px 20px rgba(212, 255, 63, 0.25);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--admin-accent) 25%, transparent);
 }
 
 .admin-btn-danger-solid {
@@ -1069,12 +1074,12 @@
 .admin-root textarea:focus,
 .admin-root select:focus {
   outline: none;
-  border-color: rgba(212, 255, 63, 0.55) !important;
-  box-shadow: 0 0 0 3px rgba(212, 255, 63, 0.12);
+  border-color: color-mix(in srgb, var(--admin-accent) 55%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 12%, transparent);
 }
 
 .admin-root :focus-visible {
-  outline: 2px solid rgba(212, 255, 63, 0.7);
+  outline: 2px solid color-mix(in srgb, var(--admin-accent) 70%, transparent);
   outline-offset: 2px;
 }
 
@@ -1089,7 +1094,7 @@
 }
 
 .admin-chip:hover {
-  border-color: rgba(212, 255, 63, 0.3);
+  border-color: color-mix(in srgb, var(--admin-accent) 30%, transparent);
   color: var(--admin-text);
 }
 
@@ -1105,8 +1110,8 @@
   height: 52px;
   border-radius: 14px;
   color: var(--admin-accent);
-  background: rgba(212, 255, 63, 0.08);
-  border: 1px solid rgba(212, 255, 63, 0.18);
+  background: color-mix(in srgb, var(--admin-accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--admin-accent) 18%, transparent);
   animation: admin-float 3.2s ease-in-out infinite;
 }
 
@@ -1119,7 +1124,7 @@
   display: block;
   height: 12px;
   border-radius: 5px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.04) 75%);
+  background: linear-gradient(90deg, rgb(var(--admin-ink) / 0.04) 25%, rgb(var(--admin-ink) / 0.1) 50%, rgb(var(--admin-ink) / 0.04) 75%);
   background-size: 200% 100%;
   animation: admin-shimmer 1.4s linear infinite;
 }
@@ -1145,7 +1150,7 @@
 }
 
 .admin-skeleton-row.is-head {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--admin-ink) / 0.02);
 }
 
 .admin-skeleton-row.is-head .admin-shimmer {
@@ -1190,7 +1195,7 @@
   align-items: center;
   gap: 10px;
   overflow: hidden;
-  background: rgba(20, 20, 18, 0.96);
+  background: var(--admin-glass);
   backdrop-filter: blur(10px);
   border: 1px solid var(--admin-border-strong);
   border-radius: 10px;
@@ -1218,9 +1223,9 @@
 }
 
 .admin-toast-ok .admin-toast-icon { color: var(--admin-accent); }
-.admin-toast-err .admin-toast-icon { color: #ff7b7b; }
-.admin-toast-info .admin-toast-icon { color: #7cc4ff; }
-.admin-toast-ok { border-color: rgba(212, 255, 63, 0.3); }
+.admin-toast-err .admin-toast-icon { color: var(--admin-red); }
+.admin-toast-info .admin-toast-icon { color: var(--admin-blue); }
+.admin-toast-ok { border-color: color-mix(in srgb, var(--admin-accent) 30%, transparent); }
 .admin-toast-err { border-color: rgba(255, 80, 80, 0.35); }
 
 .admin-toast-close {
@@ -1251,8 +1256,8 @@
 }
 
 .admin-toast-ok .admin-toast-timer { color: var(--admin-accent); }
-.admin-toast-err .admin-toast-timer { color: #ff7b7b; }
-.admin-toast-info .admin-toast-timer { color: #7cc4ff; }
+.admin-toast-err .admin-toast-timer { color: var(--admin-red); }
+.admin-toast-info .admin-toast-timer { color: var(--admin-blue); }
 
 /* --- Dialogs, page modals & command palette ---------------------- */
 .admin-dialog-overlay,
@@ -1278,7 +1283,7 @@
   max-width: 400px;
   padding: 26px;
   border-radius: 14px;
-  background: #141412;
+  background: var(--admin-raised);
   border: 1px solid var(--admin-border-strong);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
   text-align: center;
@@ -1293,11 +1298,11 @@
   border-radius: 50%;
   margin-bottom: 12px;
   color: var(--admin-accent);
-  background: rgba(212, 255, 63, 0.1);
+  background: color-mix(in srgb, var(--admin-accent) 10%, transparent);
 }
 
 .admin-dialog-icon.is-danger {
-  color: #ff7b7b;
+  color: var(--admin-red);
   background: rgba(255, 80, 80, 0.12);
   animation: admin-pulse 1.8s ease-out infinite;
   --admin-accent: #ff7b7b;
@@ -1341,9 +1346,9 @@
   width: 100%;
   max-width: 580px;
   border-radius: 14px;
-  background: #141412;
+  background: var(--admin-raised);
   border: 1px solid var(--admin-border-strong);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(212, 255, 63, 0.05);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75), 0 0 0 1px color-mix(in srgb, var(--admin-accent) 5%, transparent);
   overflow: hidden;
   animation: admin-pop 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
 }
@@ -1403,7 +1408,7 @@
 }
 
 .admin-palette-item.is-selected {
-  background: rgba(212, 255, 63, 0.1);
+  background: color-mix(in srgb, var(--admin-accent) 10%, transparent);
 }
 
 .admin-palette-icon {
@@ -1412,7 +1417,7 @@
   width: 28px;
   height: 28px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--admin-ink) / 0.05);
   color: var(--admin-muted);
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -1531,7 +1536,7 @@
   font-family: var(--admin-mono);
   font-size: 12px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgb(var(--admin-ink) / 0.75);
 }
 
 .admin-tag-new {
@@ -1558,12 +1563,12 @@
 }
 
 .admin-chart-grid line {
-  stroke: rgba(255, 255, 255, 0.06);
+  stroke: rgb(var(--admin-ink) / 0.06);
   stroke-dasharray: 3 4;
 }
 
 .admin-chart-bar {
-  fill: rgba(212, 255, 63, 0.18);
+  fill: color-mix(in srgb, var(--admin-accent) 18%, transparent);
   transform-box: fill-box;
   transform-origin: bottom;
   animation: admin-bar-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
@@ -1591,7 +1596,7 @@
   transform: translate(-50%, -100%);
   padding: 6px 9px;
   border-radius: 6px;
-  background: #1d1d1a;
+  background: var(--admin-raised);
   border: 1px solid var(--admin-border-strong);
   font-family: var(--admin-mono);
   font-size: 11px;
@@ -1630,7 +1635,7 @@
 }
 
 .admin-delta-up { color: var(--admin-accent); }
-.admin-delta-down { color: #ff8f8f; }
+.admin-delta-down { color: var(--admin-red); }
 
 .admin-feed {
   display: grid;
@@ -1653,7 +1658,7 @@
 }
 
 .admin-feed li:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--admin-ink) / 0.03);
 }
 
 .admin-feed li:nth-child(2) { animation-delay: 50ms; }
@@ -1669,12 +1674,12 @@
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--admin-ink) / 0.05);
   color: var(--admin-muted);
 }
 
-.admin-feed-icon.is-message { background: rgba(212, 255, 63, 0.12); color: var(--admin-accent); }
-.admin-feed-icon.is-event { background: rgba(124, 196, 255, 0.12); color: #7cc4ff; }
+.admin-feed-icon.is-message { background: color-mix(in srgb, var(--admin-accent) 12%, transparent); color: var(--admin-accent); }
+.admin-feed-icon.is-event { background: rgba(124, 196, 255, 0.12); color: var(--admin-blue); }
 
 .admin-feed-title {
   font-size: 13px;
@@ -1714,10 +1719,10 @@
   padding: 14px;
   border-radius: 8px;
   background:
-    radial-gradient(240px circle at var(--mx, -999px) var(--my, -999px), rgba(212, 255, 63, 0.09), transparent 50%),
-    #181816;
+    radial-gradient(240px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--admin-accent) 9%, transparent), transparent 50%),
+    var(--admin-raised);
   border: 1px solid var(--admin-border);
-  color: #fff;
+  color: var(--admin-text);
   text-decoration: none;
   font-size: 13.5px;
   transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease;
@@ -1725,7 +1730,7 @@
 
 .admin-quick:hover {
   transform: translateY(-2px);
-  border-color: rgba(212, 255, 63, 0.3);
+  border-color: color-mix(in srgb, var(--admin-accent) 30%, transparent);
 }
 
 .admin-quick-icon {
@@ -1735,7 +1740,7 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(212, 255, 63, 0.1);
+  background: color-mix(in srgb, var(--admin-accent) 10%, transparent);
   color: var(--admin-accent);
   transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.2s ease, color 0.2s ease;
 }
@@ -1753,7 +1758,7 @@
 
 .admin-quick small {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--admin-ink) / 0.45);
   font-family: var(--admin-mono);
 }
 
@@ -1773,15 +1778,15 @@
   display: block;
   padding: 12px 14px;
   border-radius: 8px;
-  background: #181816;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--admin-raised);
+  border: 1px solid rgb(var(--admin-ink) / 0.06);
   text-decoration: none;
   color: inherit;
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
 .admin-inquiry:hover {
-  border-color: rgba(212, 255, 63, 0.25);
+  border-color: color-mix(in srgb, var(--admin-accent) 25%, transparent);
   transform: translateX(3px);
 }
 

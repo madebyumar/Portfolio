@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CornerDownLeft, ExternalLink, LogOut, PenSquare, PlusCircle, Search, type LucideIcon } from 'lucide-react'
+import { Briefcase, CornerDownLeft, ExternalLink, FileText, LogOut, Mail, Moon, PenSquare, PlusCircle, Search, type LucideIcon } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
 import { ADMIN_NAV_ITEMS } from './nav'
 
 interface Command {
@@ -27,6 +28,71 @@ export function AdminCommandPalette({ onSignOut }: { onSignOut: () => void }) {
   const [index, setIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const supabase = useMemo(() => createClient(), [])
+  const [found, setFound] = useState<Command[]>([])
+  const [searching, setSearching] = useState(false)
+
+  // Search real content (projects, posts, inquiries) as you type.
+  useEffect(() => {
+    const q = query.trim()
+    if (!open || q.length < 2) {
+      const t = setTimeout(() => {
+        setFound([])
+        setSearching(false)
+      }, 0)
+      return () => clearTimeout(t)
+    }
+    let cancelled = false
+    const t = setTimeout(async () => {
+      setSearching(true)
+      const like = `%${q.replace(/[%_,()]/g, ' ')}%`
+      const [pr, bl, ms] = await Promise.all([
+        supabase.from('projects').select('id, title, slug, category').is('deleted_at', null).or(`title.ilike.${like},slug.ilike.${like},category.ilike.${like}`).limit(5),
+        supabase.from('blogs').select('id, title, slug, category').is('deleted_at', null).or(`title.ilike.${like},slug.ilike.${like},category.ilike.${like}`).limit(5),
+        supabase.from('contact_messages').select('id, name, email, subject').or(`name.ilike.${like},email.ilike.${like},subject.ilike.${like},message.ilike.${like}`).order('created_at', { ascending: false }).limit(5),
+      ])
+      if (cancelled) return
+      const openItem = (path: string, id: string) => () => {
+        if (window.location.pathname === path) {
+          window.dispatchEvent(new CustomEvent('admin:open', { detail: id }))
+          return
+        }
+        window.dispatchEvent(new Event('admin:navstart'))
+        router.push(`${path}?${path === '/admin/messages' ? 'id' : 'edit'}=${id}`)
+      }
+      setFound([
+        ...(pr.data || []).map((p) => ({
+          id: `p-${p.id}`,
+          label: p.title as string,
+          hint: `${p.category || 'Project'} · /project/${p.slug}`,
+          group: 'Projects',
+          icon: Briefcase,
+          run: openItem('/admin/projects', p.id as string),
+        })),
+        ...(bl.data || []).map((b) => ({
+          id: `b-${b.id}`,
+          label: b.title as string,
+          hint: `${b.category || 'Article'} · /blog/${b.slug}`,
+          group: 'Blog posts',
+          icon: FileText,
+          run: openItem('/admin/blogs', b.id as string),
+        })),
+        ...(ms.data || []).map((m) => ({
+          id: `m-${m.id}`,
+          label: m.name as string,
+          hint: (m.subject as string) || (m.email as string),
+          group: 'Inquiries',
+          icon: Mail,
+          run: openItem('/admin/messages', m.id as string),
+        })),
+      ])
+      setSearching(false)
+    }, 220)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [query, open, supabase, router])
 
   const commands = useMemo<Command[]>(() => {
     const go = (href: string) => () => {
@@ -44,6 +110,14 @@ export function AdminCommandPalette({ onSignOut }: { onSignOut: () => void }) {
       })),
       { id: 'new-project', label: 'New project', hint: 'Add a case study', group: 'Actions', icon: PlusCircle, run: go('/admin/projects?new=1') },
       { id: 'new-blog', label: 'Write blog post', hint: 'Publish an article', group: 'Actions', icon: PenSquare, run: go('/admin/blogs?new=1') },
+      {
+        id: 'theme',
+        label: 'Toggle light / dark mode',
+        hint: 'Admin theme',
+        group: 'Actions',
+        icon: Moon,
+        run: () => window.dispatchEvent(new Event('admin:toggle-theme')),
+      },
       { id: 'live', label: 'Open live site', hint: 'New tab', group: 'Actions', icon: ExternalLink, run: () => window.open('/', '_blank') },
       { id: 'signout', label: 'Sign out', hint: 'End admin session', group: 'Actions', icon: LogOut, run: onSignOut },
     ]
@@ -52,8 +126,8 @@ export function AdminCommandPalette({ onSignOut }: { onSignOut: () => void }) {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return commands
-    return commands.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(q))
-  }, [commands, query])
+    return [...commands.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(q)), ...found]
+  }, [commands, query, found])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -121,13 +195,15 @@ export function AdminCommandPalette({ onSignOut }: { onSignOut: () => void }) {
               setIndex(0)
             }}
             onKeyDown={onInputKey}
-            placeholder="Jump to a page or run an action…"
+            placeholder="Search projects, posts, inquiries, or jump to a page…"
             aria-label="Search commands"
           />
           <kbd>Esc</kbd>
         </div>
         <div className="admin-palette-list" ref={listRef}>
-          {results.length === 0 ? <div className="admin-palette-empty">No matches for “{query}”</div> : null}
+          {results.length === 0 ? (
+            <div className="admin-palette-empty">{searching ? 'Searching your content…' : `No matches for “${query}”`}</div>
+          ) : null}
           {results.map((cmd, i) => {
             const showGroup = cmd.group !== lastGroup
             lastGroup = cmd.group

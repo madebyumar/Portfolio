@@ -2,10 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { adminToast } from '@/components/admin/feedback'
 import { Pencil, Plus, Trash2, Zap } from 'lucide-react'
 import { AdminButton, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
-import { AdminDrawer, AdminToolbar, matchesQuery, persistOrder, useEditor, useSortable } from '@/components/admin/kit'
+import { AdminDrawer, AdminToolbar, matchesQuery, persistOrder, removeWithUndo, useEditor, useFlip, useSortable } from '@/components/admin/kit'
 
 interface SkillItem {
   id: string
@@ -80,17 +80,17 @@ export default function AdminSkillsPage() {
     void fetchSkills()
   }
 
-  const handleDelete = async (s: SkillItem) => {
-    if (!(await adminConfirm(`Delete the "${s.category}" skill group?`))) return
-    const { error } = await supabase.from('skills').delete().eq('id', s.id)
-    if (error) adminToast(error.message, 'err')
-    else {
-      setSkills((list) => list.filter((x) => x.id !== s.id))
-      adminToast('Deleted')
-    }
-  }
+  const handleDelete = (s: SkillItem) =>
+    removeWithUndo({
+      items: [s],
+      list: skills,
+      setList: setSkills,
+      message: `“${s.category}” deleted`,
+      commit: (ids) => supabase.from('skills').delete().in('id', ids),
+    })
 
   const visible = skills.filter((s) => matchesQuery(query, s.category, s.name))
+  const flipRef = useFlip<HTMLDivElement>(visible.map((v) => v.id).join(','))
   const { itemProps, handleProps } = useSortable(
     skills,
     async (next) => {
@@ -130,9 +130,9 @@ export default function AdminSkillsPage() {
       ) : visible.length === 0 ? (
         <AdminEmpty icon={<Zap size={22} />}>No skills match “{query}”.</AdminEmpty>
       ) : (
-        <div className="admin-list">
+        <div className="admin-list" ref={flipRef}>
           {visible.map((s) => (
-            <div key={s.id} className="admin-row" {...itemProps(s.id)} style={{ alignItems: 'flex-start' }}>
+            <div key={s.id} data-flip-id={s.id} className="admin-row" {...itemProps(s.id)} style={{ alignItems: 'flex-start' }}>
               <button {...handleProps(s.id)} />
               <div className="admin-row-main">
                 <div className="admin-row-title">
@@ -152,7 +152,7 @@ export default function AdminSkillsPage() {
                 <AdminButton className="admin-btn-sm" onClick={() => openEdit(s)}>
                   <Pencil size={12} /> Edit
                 </AdminButton>
-                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(s)} aria-label="Delete">
+                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => handleDelete(s)} aria-label="Delete">
                   <Trash2 size={13} />
                 </AdminButton>
               </div>
