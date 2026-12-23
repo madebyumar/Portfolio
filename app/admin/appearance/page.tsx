@@ -2,221 +2,162 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
-import { THEME_PALETTES, DEFAULT_PALETTE_ID, getPalette } from '@/lib/theme/palettes'
-import { CheckCircle2, AlertCircle, Palette, Save } from 'lucide-react'
+import { AdminBadge, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import { AdminSaveBar } from '@/components/admin/kit'
+import { adminToast } from '@/components/admin/feedback'
+import { THEME_PALETTES, DEFAULT_PALETTE_ID, getPalette, type ThemePalette } from '@/lib/theme/palettes'
+import { Check } from 'lucide-react'
+
+function paletteVars(pal: ThemePalette): React.CSSProperties {
+  return {
+    '--pal': pal.dark.accent,
+    '--pal-bg': pal.dark.bg,
+    '--pal-card': pal.dark.card,
+    '--pal-ink': pal.dark.accentInk,
+    '--pal-dim': pal.dark.accentDim,
+  } as React.CSSProperties
+}
 
 export default function AdminAppearancePage() {
+  const supabase = useMemo(() => createClient(), [])
   const [paletteId, setPaletteId] = useState(DEFAULT_PALETTE_ID)
+  const [savedId, setSavedId] = useState(DEFAULT_PALETTE_ID)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
-  const supabase = useMemo(() => createClient(), [])
 
   const fetchTheme = useCallback(async () => {
     setLoading(true)
     const { data } = await supabase.from('site_settings').select('value').eq('key', 'theme').single()
     const value = data?.value as { paletteId?: string } | null
-    setPaletteId(value?.paletteId && getPalette(value.paletteId).id === value.paletteId ? value.paletteId : DEFAULT_PALETTE_ID)
+    const id = value?.paletteId && getPalette(value.paletteId).id === value.paletteId ? value.paletteId : DEFAULT_PALETTE_ID
+    setPaletteId(id)
+    setSavedId(id)
     setLoading(false)
   }, [supabase])
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      void fetchTheme()
-    }, 0)
+    const t = setTimeout(() => void fetchTheme(), 0)
     return () => clearTimeout(t)
   }, [fetchTheme])
 
   const handleSave = async () => {
+    if (saving) return
     setSaving(true)
-    setMessage(null)
-
-    const { error } = await supabase.from('site_settings').upsert(
-      {
-        key: 'theme',
-        value: { paletteId },
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'key' }
-    )
-
+    const { error } = await supabase
+      .from('site_settings')
+      .upsert({ key: 'theme', value: { paletteId }, updated_at: new Date().toISOString() }, { onConflict: 'key' })
     if (error) {
-      setMessage({ text: error.message, type: 'error' })
+      adminToast(error.message, 'err')
       setSaving(false)
       return
     }
-
     try {
       await fetch('/api/admin/revalidate', { method: 'POST' })
     } catch {
-      // Save succeeded even if cache bust fails
+      // The save worked even if clearing the cache failed.
     }
-
-    setMessage({
-      text: `Palette saved: ${getPalette(paletteId).name}. Public site will use this color scheme.`,
-      type: 'success',
-    })
+    setSavedId(paletteId)
     setSaving(false)
+    adminToast(`${getPalette(paletteId).name} is now live on your site`)
   }
 
   const active = getPalette(paletteId)
+  const saved = getPalette(savedId)
+  const dirty = paletteId !== savedId
 
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '980px', margin: '0 auto' }}>
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0' }}>
-          Appearance
-        </h1>
-        <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255,255,255,0.5)' }}>
-          Choose the site color palette. Visitors no longer see a palette picker — only your selection.
-        </p>
-      </div>
-
-      {message && (
-        <div
-          style={{
-            background: message.type === 'success' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(255, 80, 80, 0.12)',
-            border: `1px solid ${message.type === 'success' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(255, 80, 80, 0.3)'}`,
-            color: message.type === 'success' ? '#4ade80' : '#ff7b7b',
-            padding: '12px 16px',
-            borderRadius: '6px',
-            fontSize: '13.5px',
-            marginBottom: '20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          {message.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span>{message.text}</span>
-        </div>
-      )}
+    <div>
+      <AdminPageHeader
+        title="Appearance"
+        description="Pick a color palette. Click to preview it on the right, then save to publish it to your site."
+        actions={
+          <AdminBadge tone="ok">
+            Live: {saved.name}
+          </AdminBadge>
+        }
+      />
 
       {loading ? (
         <AdminSkeleton variant="cards" rows={6} />
       ) : (
-        <>
-          <div
-            style={{
-              background: '#121210',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: '8px',
-              padding: '20px',
-              marginBottom: '20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '16px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Palette size={18} color="#d4ff3f" />
-              <div>
-                <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: '16px' }}>Active palette</div>
-                <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '12px', color: 'rgba(255,255,255,0.5)', marginTop: '2px' }}>
-                  {active.name}
-                </div>
-              </div>
-              <span
-                style={{
-                  width: '18px',
-                  height: '18px',
-                  borderRadius: '50%',
-                  background: active.dot,
-                  boxShadow: `0 0 12px ${active.dot}`,
-                  display: 'inline-block',
-                }}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={saving}
-              style={{
-                background: '#d4ff3f',
-                color: '#0e0e0c',
-                border: 'none',
-                padding: '11px 20px',
-                borderRadius: '6px',
-                fontWeight: 700,
-                fontSize: '13.5px',
-                fontFamily: 'Syne, sans-serif',
-                cursor: saving ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                opacity: saving ? 0.7 : 1,
-              }}
-            >
-              <Save size={15} />
-              {saving ? 'Saving…' : 'Save palette'}
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
-              gap: '10px',
-            }}
-          >
-            {THEME_PALETTES.map((pal) => {
+        <div className="admin-appearance">
+          <div className="admin-pal-grid">
+            {THEME_PALETTES.map((pal, i) => {
               const selected = pal.id === paletteId
               return (
                 <button
                   key={pal.id}
                   type="button"
+                  className={['admin-pal-card', selected ? 'is-selected' : ''].join(' ')}
+                  style={{ ...paletteVars(pal), animationDelay: `${Math.min(i, 16) * 25}ms` }}
                   onClick={() => setPaletteId(pal.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '12px 14px',
-                    textAlign: 'left',
-                    background: selected ? 'rgba(212,255,63,0.08)' : '#121210',
-                    border: selected ? '1px solid #d4ff3f' : '1px solid rgba(255,255,255,0.08)',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    cursor: 'pointer',
-                    fontFamily: 'IBM Plex Mono, monospace',
-                    fontSize: '12px',
-                  }}
+                  aria-pressed={selected}
                 >
-                  <span
-                    style={{
-                      width: '14px',
-                      height: '14px',
-                      borderRadius: '50%',
-                      background: pal.dot,
-                      flexShrink: 0,
-                      boxShadow: `0 0 8px ${pal.dot}`,
-                    }}
-                  />
-                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {pal.name}
+                  <span className="admin-pal-mini" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
                   </span>
-                  {pal.badge ? (
-                    <span
-                      style={{
-                        fontSize: '9px',
-                        fontWeight: 700,
-                        background: '#d4ff3f',
-                        color: '#0e0e0c',
-                        padding: '2px 5px',
-                        borderRadius: '3px',
-                      }}
-                    >
-                      {pal.badge}
+                  <span className="admin-pal-name">
+                    <span className="admin-pal-dot" />
+                    <span>{pal.name}</span>
+                    {pal.id === savedId ? <AdminBadge tone="ok">live</AdminBadge> : pal.badge ? <AdminBadge>{pal.badge}</AdminBadge> : null}
+                  </span>
+                  {selected ? (
+                    <span className="admin-pal-check" aria-hidden="true">
+                      <Check size={13} strokeWidth={3} />
                     </span>
                   ) : null}
                 </button>
               )
             })}
           </div>
-        </>
+
+          <div className="admin-site-mock" style={paletteVars(active)} aria-label={`Preview of ${active.name}`}>
+            <div className="admin-site-mock-bar">
+              <i />
+              <i />
+              <i />
+              <small>yoursite.com</small>
+            </div>
+            <div className="admin-site-mock-nav">
+              <span>
+                Portfolio<b>.</b>
+              </span>
+              <small>Work · Blog · Contact</small>
+            </div>
+            <div className="admin-site-mock-hero">
+              <span className="admin-site-mock-pill">Available for work</span>
+              <h3>
+                I build fast, <em>beautiful</em> web apps.
+              </h3>
+              <p>This is how your homepage accent color, buttons and cards will look with {active.name}.</p>
+              <div className="admin-site-mock-btns">
+                <span>View projects</span>
+                <span>Contact</span>
+              </div>
+            </div>
+            <div className="admin-site-mock-cards">
+              <div>
+                <strong>40+</strong>
+                <small>projects shipped</small>
+              </div>
+              <div>
+                <strong>5 yrs</strong>
+                <small>experience</small>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
+
+      <AdminSaveBar
+        dirty={dirty}
+        saving={saving}
+        onSave={() => void handleSave()}
+        onReset={() => setPaletteId(savedId)}
+        label={`Previewing ${active.name}, not saved yet`}
+      />
     </div>
   )
 }

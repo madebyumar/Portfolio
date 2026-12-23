@@ -7,8 +7,9 @@ import { createClient } from '@/lib/supabase/client'
 import { ExternalLink, LogOut, Database, Menu, X, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ADMIN_NAV_GROUPS, isNavActive } from '@/components/admin/nav'
 import { AdminCommandPalette, openAdminPalette } from '@/components/admin/command-palette'
-import { AdminConfirmHost, AdminToastHost } from '@/components/admin/feedback'
+import { AdminConfirmHost, AdminToastHost, adminToast } from '@/components/admin/feedback'
 import './admin.css'
+import './admin-kit.css'
 
 const COLLAPSE_KEY = 'admin-sidebar-collapsed'
 const SPOT_SELECTOR = '.admin-card, .admin-stat, .admin-spot'
@@ -77,7 +78,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   useEffect(() => {
-    setNavOpen(false)
+    const t = setTimeout(() => setNavOpen(false), 0)
+    return () => clearTimeout(t)
   }, [pathname])
 
   useEffect(() => {
@@ -147,6 +149,85 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       document.removeEventListener('pointermove', onMove)
     }
   }, [isLoginPage])
+
+  // Global shortcuts: "/" focuses the page search, "N" triggers the page's "new" button.
+  useEffect(() => {
+    if (isLoginPage) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (document.querySelector('.admin-drawer-overlay, .admin-dialog-overlay, .admin-palette-overlay, .admin-lightbox')) return
+      if (e.key === '/') {
+        const input = document.querySelector<HTMLInputElement>('.admin-toolbar-search input')
+        if (input) {
+          e.preventDefault()
+          input.focus()
+          input.select()
+        }
+      } else if (e.key === 'n' || e.key === 'N') {
+        const btn = document.querySelector<HTMLElement>('[data-hotkey="new"]')
+        if (btn) {
+          e.preventDefault()
+          btn.click()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isLoginPage])
+
+  // Live inquiry alerts: realtime INSERTs on contact_messages, plus a 60s poll as a fallback.
+  const unreadRef = useRef<number | null>(null)
+  useEffect(() => {
+    unreadRef.current = unreadCount
+  }, [unreadCount])
+
+  useEffect(() => {
+    if (isLoginPage) return
+    let lastAlertId = ''
+    const announce = (name?: string, id?: string) => {
+      if (id && id === lastAlertId) return
+      if (id) lastAlertId = id
+      adminToast(name ? `New inquiry from ${name}` : 'New inquiry received', 'info')
+      window.dispatchEvent(new Event('admin:inquiry'))
+    }
+
+    const channel = supabase
+      .channel('admin-inquiries')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'contact_messages' }, (payload) => {
+        const row = payload.new as { id?: string; name?: string }
+        setUnreadCount((c) => c + 1)
+        announce(row?.name, row?.id)
+      })
+      .subscribe()
+
+    const poll = window.setInterval(async () => {
+      const { count } = await supabase
+        .from('contact_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_read', false)
+      if (count == null) return
+      const prev = unreadRef.current
+      if (prev !== null && count > prev) announce()
+      setUnreadCount(count)
+    }, 60000)
+
+    const onRead = () => {
+      void supabase
+        .from('contact_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_read', false)
+        .then(({ count }) => setUnreadCount(count || 0))
+    }
+    window.addEventListener('admin:inquiries-changed', onRead)
+
+    return () => {
+      window.clearInterval(poll)
+      window.removeEventListener('admin:inquiries-changed', onRead)
+      void supabase.removeChannel(channel)
+    }
+  }, [isLoginPage, supabase])
 
   const handleSignOut = useCallback(async () => {
     setIsSigningOut(true)

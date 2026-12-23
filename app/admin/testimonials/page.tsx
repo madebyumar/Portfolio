@@ -2,9 +2,20 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Plus, Pencil, Trash2, Star, X } from 'lucide-react'
+import { MessageSquareQuote, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import {
+  AdminAvatar,
+  AdminCounter,
+  AdminDrawer,
+  AdminSwitch,
+  AdminToolbar,
+  matchesQuery,
+  persistOrder,
+  useEditor,
+  useSortable,
+} from '@/components/admin/kit'
 
 interface TestimonialItem {
   id: string
@@ -17,262 +28,237 @@ interface TestimonialItem {
   display_order: number
 }
 
-export default function AdminTestimonialsPage() {
-  const [testimonials, setTestimonials] = useState<TestimonialItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [editingItem, setEditingItem] = useState<TestimonialItem | null>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [saving, setSaving] = useState(false)
+const EMPTY_FORM = { quote: '', author: '', role_title: '', company: '', initials: '', is_featured: false, display_order: 1 }
 
-  // Form states
-  const [quote, setQuote] = useState('')
-  const [author, setAuthor] = useState('')
-  const [roleTitle, setRoleTitle] = useState('')
-  const [company, setCompany] = useState('')
-  const [initials, setInitials] = useState('')
-  const [isFeatured, setIsFeatured] = useState(false)
-  const [displayOrder, setDisplayOrder] = useState(1)
+const autoInitials = (name: string) =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase()
+
+export default function AdminTestimonialsPage() {
+  const [items, setItems] = useState<TestimonialItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState<TestimonialItem | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [query, setQuery] = useState('')
+  const [featuredOnly, setFeaturedOnly] = useState(false)
+  const editor = useEditor(EMPTY_FORM)
+  const { form, patch } = editor
 
   const supabase = useMemo(() => createClient(), [])
 
-  const fetchTestimonials = useCallback(async () => {
+  const fetchItems = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase
-      .from('testimonials')
-      .select('*')
-      .order('display_order', { ascending: true })
-
-    if (data) setTestimonials(data)
+    const { data } = await supabase.from('testimonials').select('*').order('display_order', { ascending: true })
+    if (data) setItems(data)
     setLoading(false)
   }, [supabase])
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchTestimonials() }, 0)
+    const timer = setTimeout(() => {
+      void fetchItems()
+    }, 0)
     return () => clearTimeout(timer)
-  }, [fetchTestimonials])
+  }, [fetchItems])
 
-  const openAddModal = () => {
-    setEditingItem(null)
-    setQuote('')
-    setAuthor('')
-    setRoleTitle('')
-    setCompany('')
-    setInitials('')
-    setIsFeatured(false)
-    setDisplayOrder(testimonials.length + 1)
-    setIsModalOpen(true)
+  const openAdd = () => {
+    setEditing(null)
+    editor.start({ ...EMPTY_FORM, display_order: items.length + 1 })
   }
 
-  const openEditModal = (item: TestimonialItem) => {
-    setEditingItem(item)
-    setQuote(item.quote)
-    setAuthor(item.author)
-    setRoleTitle(item.role_title)
-    setCompany(item.company || '')
-    setInitials(item.initials || '')
-    setIsFeatured(item.is_featured)
-    setDisplayOrder(item.display_order)
-    setIsModalOpen(true)
+  const openEdit = (t: TestimonialItem) => {
+    setEditing(t)
+    editor.start({
+      quote: t.quote,
+      author: t.author,
+      role_title: t.role_title,
+      company: t.company || '',
+      initials: t.initials || '',
+      is_featured: t.is_featured,
+      display_order: t.display_order,
+    })
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
-
     const payload = {
-      quote: quote.trim(),
-      author: author.trim(),
-      role_title: roleTitle.trim(),
-      company: company.trim() || null,
-      initials: initials.trim() || author.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
-      is_featured: isFeatured,
-      display_order: displayOrder,
+      quote: form.quote.trim(),
+      author: form.author.trim(),
+      role_title: form.role_title.trim(),
+      company: form.company.trim() || null,
+      initials: form.initials.trim() || autoInitials(form.author),
+      is_featured: form.is_featured,
+      display_order: form.display_order,
     }
-
-    if (editingItem) {
-      await supabase.from('testimonials').update(payload).eq('id', editingItem.id)
-    } else {
-      await supabase.from('testimonials').insert([payload])
-    }
-
+    const { error } = editing
+      ? await supabase.from('testimonials').update(payload).eq('id', editing.id)
+      : await supabase.from('testimonials').insert([payload])
     setSaving(false)
-    setIsModalOpen(false)
-    adminToast('Saved successfully')
-    fetchTestimonials()
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    editor.close()
+    adminToast(editing ? 'Testimonial updated' : 'Testimonial added')
+    void fetchItems()
   }
 
-  const handleDelete = async (id: string) => {
-    if (!(await adminConfirm('Are you sure you want to delete this testimonial?'))) return
-    await supabase.from('testimonials').delete().eq('id', id)
-    fetchTestimonials()
-    adminToast('Deleted')
+  const handleDelete = async (t: TestimonialItem) => {
+    if (!(await adminConfirm(`Delete the testimonial from ${t.author}?`))) return
+    const { error } = await supabase.from('testimonials').delete().eq('id', t.id)
+    if (error) adminToast(error.message, 'err')
+    else {
+      setItems((list) => list.filter((x) => x.id !== t.id))
+      adminToast('Deleted')
+    }
   }
+
+  const toggleFeatured = async (t: TestimonialItem) => {
+    const value = !t.is_featured
+    setItems((list) => list.map((x) => (x.id === t.id ? { ...x, is_featured: value } : x)))
+    const { error } = await supabase.from('testimonials').update({ is_featured: value }).eq('id', t.id)
+    if (error) {
+      adminToast(error.message, 'err')
+      setItems((list) => list.map((x) => (x.id === t.id ? { ...x, is_featured: !value } : x)))
+    } else adminToast(value ? 'Marked as featured' : 'Removed from featured')
+  }
+
+  const visible = items.filter((t) => (!featuredOnly || t.is_featured) && matchesQuery(query, t.quote, t.author, t.role_title, t.company))
+  const { itemProps, handleProps } = useSortable(
+    items,
+    async (next) => {
+      setItems(next)
+      setItems(await persistOrder(supabase, 'testimonials', next))
+    },
+    !query.trim() && !featuredOnly
+  )
 
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '1000px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-        <div>
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-            Client Words &amp; Reviews
-          </h1>
-          <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-            Manage client quotes and testimonials displayed in the &ldquo;Client Words&rdquo; section.
-          </p>
-        </div>
-        <button
-          onClick={openAddModal}
-          style={{ background: '#d4ff3f', color: '#0e0e0c', border: 'none', padding: '10px 18px', borderRadius: '6px', fontWeight: 700, fontSize: '13.5px', fontFamily: 'Syne, sans-serif', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-        >
-          <Plus size={16} />
-          <span>Add Testimonial</span>
-        </button>
-      </div>
+    <div>
+      <AdminPageHeader
+        title="Testimonials"
+        description="Client quotes shown on the homepage. Drag the grip to reorder; star to feature."
+        actions={
+          <AdminButton variant="primary" onClick={openAdd} data-hotkey="new" title="New testimonial (N)">
+            <Plus size={15} /> Add testimonial
+          </AdminButton>
+        }
+      />
+
+      <AdminToolbar search={query} onSearch={setQuery} placeholder="Search quote or author…" count={`${visible.length} of ${items.length}`}>
+        <AdminChip active={!featuredOnly} onClick={() => setFeaturedOnly(false)}>
+          All<span className="admin-chip-count">{items.length}</span>
+        </AdminChip>
+        <AdminChip active={featuredOnly} onClick={() => setFeaturedOnly(true)}>
+          Featured<span className="admin-chip-count">{items.filter((t) => t.is_featured).length}</span>
+        </AdminChip>
+      </AdminToolbar>
 
       {loading ? (
-        <AdminSkeleton />
+        <AdminSkeleton variant="cards" rows={4} />
+      ) : items.length === 0 ? (
+        <AdminEmpty icon={<MessageSquareQuote size={22} />} action={<AdminButton variant="primary" onClick={openAdd}><Plus size={14} /> Add a testimonial</AdminButton>}>
+          No testimonials yet. Social proof helps convert visitors.
+        </AdminEmpty>
+      ) : visible.length === 0 ? (
+        <AdminEmpty icon={<MessageSquareQuote size={22} />}>Nothing matches these filters.</AdminEmpty>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {testimonials.map((item) => (
-            <div key={item.id} style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div style={{ flex: 1, paddingRight: '20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                  <span style={{ width: '32px', height: '32px', borderRadius: '4px', background: item.is_featured ? '#d4ff3f' : '#222', color: item.is_featured ? '#0e0e0c' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '12px', fontFamily: 'Syne, sans-serif' }}>
-                    {item.initials || 'CL'}
-                  </span>
-                  <div>
-                    <strong style={{ fontSize: '15px', color: '#fff' }}>{item.author}</strong>
-                    <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', fontFamily: 'IBM Plex Mono, monospace', marginLeft: '8px' }}>
-                      {item.role_title} {item.company ? `· ${item.company}` : ''}
-                    </span>
-                  </div>
-                  {item.is_featured && (
-                    <span style={{ background: 'rgba(212,255,63,0.15)', color: '#d4ff3f', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', fontFamily: 'IBM Plex Mono, monospace', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Star size={10} fill="#d4ff3f" />
-                      <span>FEATURED</span>
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: '14px', lineHeight: 1.65, color: 'rgba(255,255,255,0.85)', fontStyle: 'italic' }}>
-                  &ldquo;{item.quote}&rdquo;
+        <div className="admin-quote-grid">
+          {visible.map((t) => (
+            <article key={t.id} className={['admin-quote', t.is_featured ? 'is-featured' : ''].join(' ')} {...itemProps(t.id)}>
+              <span className="admin-quote-mark" aria-hidden="true">
+                &ldquo;
+              </span>
+              <p className="admin-quote-text">{t.quote}</p>
+              <div className="admin-quote-author">
+                <AdminAvatar name={t.author} initials={t.initials} accent={t.is_featured} />
+                <div>
+                  <strong>{t.author}</strong>
+                  <small>
+                    {t.role_title}
+                    {t.company ? ` · ${t.company}` : ''}
+                  </small>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  onClick={() => openEditModal(item)}
-                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', padding: '6px 12px', borderRadius: '4px', fontSize: '12px', fontFamily: 'IBM Plex Mono, monospace', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                >
-                  <Pencil size={12} />
-                  <span>Edit</span>
-                </button>
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  style={{ background: 'transparent', border: '1px solid rgba(255,80,80,0.3)', color: '#ff7b7b', padding: '6px 12px', borderRadius: '4px', fontSize: '12px', fontFamily: 'IBM Plex Mono, monospace', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                >
-                  <Trash2 size={12} />
-                  <span>Delete</span>
-                </button>
+              <div className="admin-quote-foot">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button {...handleProps(t.id)} />
+                  <button
+                    type="button"
+                    className={['admin-star-btn', t.is_featured ? 'is-on' : ''].join(' ')}
+                    onClick={() => void toggleFeatured(t)}
+                    title={t.is_featured ? 'Featured (spans 2 rows on homepage)' : 'Mark as featured'}
+                    aria-label={t.is_featured ? 'Unfeature' : 'Feature'}
+                  >
+                    <Star size={15} />
+                  </button>
+                </div>
+                <div className="admin-row-actions">
+                  <AdminButton className="admin-btn-sm" onClick={() => openEdit(t)}>
+                    <Pencil size={12} /> Edit
+                  </AdminButton>
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(t)} aria-label="Delete">
+                    <Trash2 size={13} />
+                  </AdminButton>
+                </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
-      {/* Modal */}
-      {isModalOpen && (
-        <div className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
-          <div className="admin-modal" style={{ background: '#141412', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '10px', width: '100%', maxWidth: '620px', padding: '26px', boxShadow: '0 24px 70px rgba(0,0,0,0.8)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '20px', margin: 0 }}>
-                {editingItem ? 'Edit Testimonial' : 'Add Testimonial'}
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <AdminDrawer
+        open={editor.open}
+        title={editing ? 'Edit testimonial' : 'New testimonial'}
+        onClose={editor.close}
+        onSubmit={handleSave}
+        dirty={editor.dirty}
+        saving={saving}
+        submitLabel={editing ? 'Save changes' : 'Add testimonial'}
+        size="lg"
+        preview={
+          <article className={['admin-quote', form.is_featured ? 'is-featured' : ''].join(' ')}>
+            <span className="admin-quote-mark" aria-hidden="true">
+              &ldquo;
+            </span>
+            <p className="admin-quote-text">{form.quote || <span className="admin-pv-placeholder">The client&apos;s quote appears here.</span>}</p>
+            <div className="admin-quote-author">
+              <AdminAvatar name={form.author || '?'} initials={form.initials} accent={form.is_featured} />
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>CLIENT QUOTE *</label>
-                <textarea
-                  required
-                  rows={4}
-                  value={quote}
-                  onChange={(e) => setQuote(e.target.value)}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
+                <strong>{form.author || 'Author name'}</strong>
+                <small>
+                  {form.role_title || 'Role'}
+                  {form.company ? ` · ${form.company}` : ''}
+                </small>
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '14px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>AUTHOR NAME *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="S. Mitchell"
-                    value={author}
-                    onChange={(e) => setAuthor(e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>AVATAR INITIALS</label>
-                  <input
-                    type="text"
-                    placeholder="SM"
-                    value={initials}
-                    onChange={(e) => setInitials(e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>ROLE / INDUSTRY *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="E-commerce"
-                    value={roleTitle}
-                    onChange={(e) => setRoleTitle(e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>COMPANY / LOCATION</label>
-                  <input
-                    type="text"
-                    placeholder="London"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '4px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                  <input
-                    type="checkbox"
-                    checked={isFeatured}
-                    onChange={(e) => setIsFeatured(e.target.checked)}
-                  />
-                  <span>Featured Quote (Spans 2 rows on homepage)</span>
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', padding: '10px 18px', borderRadius: '6px', cursor: 'pointer' }}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={saving} style={{ background: '#d4ff3f', color: '#0e0e0c', border: 'none', padding: '10px 22px', borderRadius: '6px', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}>
-                  {saving ? 'Saving...' : 'Save Testimonial'}
-                </button>
-              </div>
-            </form>
-          </div>
+            </div>
+          </article>
+        }
+      >
+        <AdminField label="Client quote" required aside={<AdminCounter value={form.quote} max={320} ideal={140} />}>
+          <textarea className="admin-textarea" required rows={5} value={form.quote} onChange={(e) => patch({ quote: e.target.value })} />
+        </AdminField>
+        <div className="admin-form-grid">
+          <AdminField label="Author name" required>
+            <input className="admin-input" required placeholder="S. Mitchell" value={form.author} onChange={(e) => patch({ author: e.target.value })} />
+          </AdminField>
+          <AdminField label="Avatar initials" hint={form.author && !form.initials ? `Auto: ${autoInitials(form.author)}` : undefined}>
+            <input className="admin-input" placeholder="SM" maxLength={3} value={form.initials} onChange={(e) => patch({ initials: e.target.value.toUpperCase() })} />
+          </AdminField>
+          <AdminField label="Role / industry" required>
+            <input className="admin-input" required placeholder="E-commerce" value={form.role_title} onChange={(e) => patch({ role_title: e.target.value })} />
+          </AdminField>
+          <AdminField label="Company / location">
+            <input className="admin-input" placeholder="London" value={form.company} onChange={(e) => patch({ company: e.target.value })} />
+          </AdminField>
         </div>
-      )}
+        <AdminSwitch checked={form.is_featured} onChange={(v) => patch({ is_featured: v })} label="Featured quote" description="Spans 2 rows on the homepage" />
+      </AdminDrawer>
     </div>
   )
 }

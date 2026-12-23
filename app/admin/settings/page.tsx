@@ -2,9 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
-import { adminConfirm } from '@/components/admin/feedback'
-import { Save, User, Globe, Mail, BarChart3, CheckCircle2, AlertCircle, Shield } from 'lucide-react'
+import { AdminButton, AdminField, AdminPageHeader, AdminSection, AdminSkeleton } from '@/components/admin/ui'
+import { AdminCounter, AdminSaveBar, AdminSwitch, AdminTabs } from '@/components/admin/kit'
+import { adminConfirm, adminToast } from '@/components/admin/feedback'
+import { BarChart3, Globe, Mail, Shield, Trash2, User, Wrench } from 'lucide-react'
 import { DEFAULT_SITE_OPS, asSiteOps, type SiteOps } from '@/lib/site-ops'
 
 interface ProfileSettings {
@@ -22,423 +23,261 @@ interface ProfileSettings {
   stats: Array<{ label: string; value: string }>
 }
 
+type TabId = 'profile' | 'contact' | 'highlights' | 'site'
+
+const EMPTY_PROFILE: ProfileSettings = {
+  name: '',
+  role: '',
+  headline: '',
+  bio: '',
+  location: '',
+  timezone: '',
+  status: '',
+  email: '',
+  whatsapp: '',
+  github: '',
+  linkedin: '',
+  stats: [
+    { label: 'Projects shipped', value: '10+' },
+    { label: 'Years experience', value: '4+' },
+    { label: 'ML model accuracy', value: '94%' },
+    { label: 'Students mentored', value: '60+' },
+  ],
+}
+
+const looksLikeUrl = (v: string) => !v || /^https?:\/\/\S+$/i.test(v.trim())
+
 export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState<ProfileSettings>({
-    name: '',
-    role: '',
-    headline: '',
-    bio: '',
-    location: '',
-    timezone: '',
-    status: '',
-    email: '',
-    whatsapp: '',
-    github: '',
-    linkedin: '',
-    stats: [
-      { label: 'Projects shipped', value: '10+' },
-      { label: 'Years experience', value: '4+' },
-      { label: 'ML model accuracy', value: '94%' },
-      { label: 'Students mentored', value: '60+' },
-    ]
-  })
+  const supabase = useMemo(() => createClient(), [])
+  const [settings, setSettings] = useState<ProfileSettings>(EMPTY_PROFILE)
   const [ops, setOps] = useState<SiteOps>({ ...DEFAULT_SITE_OPS })
+  const [snapshot, setSnapshot] = useState('')
+  const [tab, setTab] = useState<TabId>('profile')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [purging, setPurging] = useState(false)
-  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
-
-  const supabase = useMemo(() => createClient(), [])
 
   useEffect(() => {
+    let cancelled = false
     async function loadSettings() {
-      setLoading(true)
       const [{ data }, { data: opsData }] = await Promise.all([
         supabase.from('site_settings').select('value').eq('key', 'profile').maybeSingle(),
         supabase.from('site_settings').select('value').eq('key', 'site_ops').maybeSingle(),
       ])
-
-      if (data?.value) setSettings(data.value as ProfileSettings)
-      if (opsData?.value) setOps(asSiteOps(opsData.value))
+      if (cancelled) return
+      const profile = data?.value ? { ...EMPTY_PROFILE, ...(data.value as Partial<ProfileSettings>) } : EMPTY_PROFILE
+      const siteOps = opsData?.value ? asSiteOps(opsData.value) : { ...DEFAULT_SITE_OPS }
+      setSettings(profile)
+      setOps(siteOps)
+      setSnapshot(JSON.stringify({ profile, siteOps }))
       setLoading(false)
     }
-
     void loadSettings()
+    return () => {
+      cancelled = true
+    }
   }, [supabase])
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    setMessage(null)
+  const dirty = !loading && JSON.stringify({ profile: settings, siteOps: ops }) !== snapshot
 
-    const now = new Date().toISOString()
-    const [{ error }, { error: opsError }] = await Promise.all([
-      supabase.from('site_settings').upsert(
-        { key: 'profile', value: settings, updated_at: now },
-        { onConflict: 'key' }
-      ),
-      supabase.from('site_settings').upsert(
-        { key: 'site_ops', value: ops, updated_at: now },
-        { onConflict: 'key' }
-      ),
-    ])
-
-    if (error || opsError) {
-      setMessage({ text: error?.message || opsError?.message || 'Save failed', type: 'error' })
-    } else {
-      setMessage({ text: 'Settings saved successfully to Supabase!', type: 'success' })
-      void fetch('/api/admin/revalidate', { method: 'POST' })
-    }
-    setSaving(false)
-  }
+  const set = <K extends keyof ProfileSettings>(key: K, value: ProfileSettings[K]) => setSettings((s) => ({ ...s, [key]: value }))
+  const setOp = <K extends keyof SiteOps>(key: K, value: SiteOps[K]) => setOps((o) => ({ ...o, [key]: value }))
 
   const handleStatChange = (index: number, field: 'label' | 'value', val: string) => {
-    const updated = [...settings.stats]
-    updated[index] = { ...updated[index], [field]: val }
-    setSettings({ ...settings, stats: updated })
+    setSettings((s) => {
+      const stats = [...(s.stats || [])]
+      stats[index] = { ...stats[index], [field]: val }
+      return { ...s, stats }
+    })
   }
 
-  return (
-    <div suppressHydrationWarning style={{ maxWidth: '840px', margin: '0 auto' }}>
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-          Profile &amp; Site Settings
-        </h1>
-        <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-          Update your public profile, hero status, social links, and key stats.
-        </p>
-      </div>
+  const handleSave = async () => {
+    if (saving) return
+    setSaving(true)
+    const now = new Date().toISOString()
+    const [{ error }, { error: opsError }] = await Promise.all([
+      supabase.from('site_settings').upsert({ key: 'profile', value: settings, updated_at: now }, { onConflict: 'key' }),
+      supabase.from('site_settings').upsert({ key: 'site_ops', value: ops, updated_at: now }, { onConflict: 'key' }),
+    ])
+    setSaving(false)
+    if (error || opsError) {
+      adminToast(error?.message || opsError?.message || 'Save failed', 'err')
+      return
+    }
+    setSnapshot(JSON.stringify({ profile: settings, siteOps: ops }))
+    adminToast('Settings saved')
+    void fetch('/api/admin/revalidate', { method: 'POST' })
+  }
 
-      {message && (
-        <div style={{
-          background: message.type === 'success' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(255, 80, 80, 0.12)',
-          border: `1px solid ${message.type === 'success' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(255, 80, 80, 0.3)'}`,
-          color: message.type === 'success' ? '#4ade80' : '#ff7b7b',
-          padding: '12px 16px',
-          borderRadius: '6px',
-          fontSize: '13.5px',
-          marginBottom: '20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
-          {message.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span>{message.text}</span>
-        </div>
-      )}
+  const handleReset = () => {
+    if (!snapshot) return
+    const { profile, siteOps } = JSON.parse(snapshot) as { profile: ProfileSettings; siteOps: SiteOps }
+    setSettings(profile)
+    setOps(siteOps)
+  }
+
+  const handlePurge = async () => {
+    if (!(await adminConfirm(`Delete analytics older than ${ops.analyticsRetentionDays} days? This cannot be undone.`, { danger: true, confirmLabel: 'Purge' }))) return
+    setPurging(true)
+    try {
+      const res = await fetch('/api/admin/retention', { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Purge failed')
+      adminToast(`Purged analytics older than ${data.cutoff}`)
+    } catch (err) {
+      adminToast(err instanceof Error ? err.message : 'Purge failed', 'err')
+    } finally {
+      setPurging(false)
+    }
+  }
+
+  const urlHint = (v: string) => (looksLikeUrl(v) ? undefined : <span style={{ color: '#ffb86b' }}>Should start with https://</span>)
+
+  return (
+    <div style={{ maxWidth: 900, margin: '0 auto' }}>
+      <AdminPageHeader title="Settings" description="Your public profile, contact links, homepage highlights and site options." />
 
       {loading ? (
         <AdminSkeleton variant="form" rows={6} />
       ) : (
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* Identity Box */}
-          <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <User size={16} color="#d4ff3f" />
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: '17px', margin: 0, color: '#fff' }}>
-                Personal Identity
-              </h2>
-            </div>
+        <>
+          <AdminTabs<TabId>
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'profile', label: 'Profile', icon: <User size={14} /> },
+              { id: 'contact', label: 'Contact & socials', icon: <Mail size={14} /> },
+              { id: 'highlights', label: 'Highlights', icon: <BarChart3 size={14} /> },
+              { id: 'site', label: 'Site & analytics', icon: <Shield size={14} /> },
+            ]}
+          />
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>FULL NAME</label>
-                <input
-                  type="text"
-                  value={settings.name}
-                  onChange={(e) => setSettings({ ...settings, name: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>PRIMARY TITLE / ROLE</label>
-                <input
-                  type="text"
-                  value={settings.role}
-                  onChange={(e) => setSettings({ ...settings, role: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-            </div>
+          <div className="admin-tab-panel admin-stack" key={tab}>
+            {tab === 'profile' ? (
+              <>
+                <AdminSection title="Identity" icon={<User size={15} />} description="Shown in the hero, about section and search results.">
+                  <div className="admin-form-grid">
+                    <AdminField label="Full name" required>
+                      <input className="admin-input" value={settings.name} onChange={(e) => set('name', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Title / role">
+                      <input className="admin-input" value={settings.role} onChange={(e) => set('role', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="About headline" className="admin-col-span" aside={<AdminCounter value={settings.headline} max={90} />}>
+                      <input className="admin-input" value={settings.headline} onChange={(e) => set('headline', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Bio" className="admin-col-span" aside={<AdminCounter value={settings.bio} max={400} />}>
+                      <textarea className="admin-textarea" rows={4} value={settings.bio} onChange={(e) => set('bio', e.target.value)} />
+                    </AdminField>
+                  </div>
+                </AdminSection>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>ABOUT STRIP HEADLINE</label>
-              <input
-                type="text"
-                value={settings.headline}
-                onChange={(e) => setSettings({ ...settings, headline: e.target.value })}
-                style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-              />
-            </div>
+                <AdminSection title="Status & location" icon={<Globe size={15} />} description="The availability badge visitors see on the homepage.">
+                  <div className="admin-form-grid-3">
+                    <AdminField label="Availability status" hint="e.g. Available for freelance">
+                      <input className="admin-input" style={{ color: 'var(--admin-accent)', fontWeight: 700 }} value={settings.status} onChange={(e) => set('status', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Location">
+                      <input className="admin-input" value={settings.location} onChange={(e) => set('location', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Timezone">
+                      <input className="admin-input" value={settings.timezone} onChange={(e) => set('timezone', e.target.value)} />
+                    </AdminField>
+                  </div>
+                </AdminSection>
+              </>
+            ) : null}
 
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>BIO DESCRIPTION</label>
-              <textarea
-                rows={3}
-                value={settings.bio}
-                onChange={(e) => setSettings({ ...settings, bio: e.target.value })}
-                style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-              />
-            </div>
-          </div>
-
-          {/* Status & Availability */}
-          <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Globe size={16} color="#d4ff3f" />
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: '17px', margin: 0, color: '#fff' }}>
-                Status &amp; Location
-              </h2>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>AVAILABILITY STATUS</label>
-                <input
-                  type="text"
-                  value={settings.status}
-                  onChange={(e) => setSettings({ ...settings, status: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#d4ff3f', padding: '10px 12px', borderRadius: '6px', fontWeight: 700 }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>LOCATION</label>
-                <input
-                  type="text"
-                  value={settings.location}
-                  onChange={(e) => setSettings({ ...settings, location: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>TIMEZONE</label>
-                <input
-                  type="text"
-                  value={settings.timezone}
-                  onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Contact & Social Links */}
-          <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Mail size={16} color="#d4ff3f" />
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: '17px', margin: 0, color: '#fff' }}>
-                Contact &amp; Social Links
-              </h2>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>EMAIL</label>
-                <input
-                  type="email"
-                  value={settings.email}
-                  onChange={(e) => setSettings({ ...settings, email: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>WHATSAPP URL</label>
-                <input
-                  type="text"
-                  value={settings.whatsapp}
-                  onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>GITHUB URL</label>
-                <input
-                  type="text"
-                  value={settings.github}
-                  onChange={(e) => setSettings({ ...settings, github: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>LINKEDIN URL</label>
-                <input
-                  type="text"
-                  value={settings.linkedin}
-                  onChange={(e) => setSettings({ ...settings, linkedin: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Shield size={16} color="#d4ff3f" />
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: '17px', margin: 0, color: '#fff' }}>
-                Site ops &amp; analytics
-              </h2>
-            </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5 }}>
-              <input
-                type="checkbox"
-                checked={ops.maintenanceMode}
-                onChange={(e) => setOps({ ...ops, maintenanceMode: e.target.checked })}
-              />
-              Maintenance mode (public site shows offline page; /admin still works)
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>GA4 MEASUREMENT ID</label>
-                <input
-                  type="text"
-                  placeholder="G-XXXXXXXX"
-                  value={ops.gaMeasurementId}
-                  onChange={(e) => setOps({ ...ops, gaMeasurementId: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>PLAUSIBLE DOMAIN</label>
-                <input
-                  type="text"
-                  placeholder="umarshoaib.com"
-                  value={ops.plausibleDomain}
-                  onChange={(e) => setOps({ ...ops, plausibleDomain: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>BOOKING URL (Cal.com)</label>
-                <input
-                  type="text"
-                  placeholder="https://cal.com/..."
-                  value={ops.bookingUrl}
-                  onChange={(e) => setOps({ ...ops, bookingUrl: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>CV / RESUME URL</label>
-                <input
-                  type="text"
-                  placeholder="https://.../cv.pdf"
-                  value={ops.cvUrl}
-                  onChange={(e) => setOps({ ...ops, cvUrl: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>ANALYTICS RETENTION (DAYS)</label>
-                <input
-                  type="number"
-                  min={7}
-                  max={365}
-                  value={ops.analyticsRetentionDays}
-                  onChange={(e) => setOps({ ...ops, analyticsRetentionDays: Number(e.target.value) || 90 })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-            </div>
-            <p style={{ margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.45)', fontFamily: 'IBM Plex Mono, monospace' }}>
-              GA/Plausible scripts load only after cookie consent. Turnstile/Resend/Sentry use env vars.
-            </p>
-            <button
-              type="button"
-              disabled={purging}
-              onClick={async () => {
-                if (!(await adminConfirm(`Delete analytics older than ${ops.analyticsRetentionDays} days?`))) return
-                setPurging(true)
-                setMessage(null)
-                try {
-                  const res = await fetch('/api/admin/retention', { method: 'POST' })
-                  const data = await res.json()
-                  if (!res.ok) throw new Error(data.error || 'Purge failed')
-                  setMessage({
-                    text: `Purged analytics older than ${data.cutoff}`,
-                    type: 'success',
-                  })
-                } catch (err) {
-                  setMessage({
-                    text: err instanceof Error ? err.message : 'Purge failed',
-                    type: 'error',
-                  })
-                } finally {
-                  setPurging(false)
-                }
-              }}
-              style={{
-                alignSelf: 'flex-start',
-                background: 'transparent',
-                border: '1px solid rgba(255,255,255,0.2)',
-                color: '#fff',
-                padding: '8px 14px',
-                borderRadius: 6,
-                fontSize: 12,
-                fontFamily: 'IBM Plex Mono, monospace',
-                cursor: purging ? 'not-allowed' : 'pointer',
-                opacity: purging ? 0.6 : 1,
-              }}
-            >
-              {purging ? 'Purging…' : 'Purge old analytics now'}
-            </button>
-          </div>
-
-          {/* Key Metric Numbers */}
-          <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <BarChart3 size={16} color="#d4ff3f" />
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, fontSize: '17px', margin: 0, color: '#fff' }}>
-                Key Metric Highlights
-              </h2>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
-              {(settings.stats || []).map((st, idx) => (
-                <div key={idx} style={{ background: '#0a0a08', border: '1px solid rgba(255,255,255,0.1)', padding: '14px', borderRadius: '6px' }}>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>STAT VALUE</label>
-                  <input
-                    type="text"
-                    value={st.value}
-                    onChange={(e) => handleStatChange(idx, 'value', e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#141412', border: '1px solid rgba(255,255,255,0.12)', color: '#d4ff3f', padding: '6px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '16px', marginBottom: '8px' }}
-                  />
-                  <label style={{ display: 'block', fontSize: '10.5px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>LABEL</label>
-                  <input
-                    type="text"
-                    value={st.label}
-                    onChange={(e) => handleStatChange(idx, 'label', e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#141412', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '6px 8px', borderRadius: '4px', fontSize: '11px' }}
-                  />
+            {tab === 'contact' ? (
+              <AdminSection title="Contact & social links" icon={<Mail size={15} />} description="Used in the footer, contact section and structured data.">
+                <div className="admin-form-grid">
+                  <AdminField label="Email">
+                    <input type="email" className="admin-input" value={settings.email} onChange={(e) => set('email', e.target.value)} />
+                  </AdminField>
+                  <AdminField label="WhatsApp URL" hint={urlHint(settings.whatsapp)}>
+                    <input className="admin-input" placeholder="https://wa.me/…" value={settings.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} />
+                  </AdminField>
+                  <AdminField label="GitHub URL" hint={urlHint(settings.github)}>
+                    <input className="admin-input" placeholder="https://github.com/…" value={settings.github} onChange={(e) => set('github', e.target.value)} />
+                  </AdminField>
+                  <AdminField label="LinkedIn URL" hint={urlHint(settings.linkedin)}>
+                    <input className="admin-input" placeholder="https://linkedin.com/in/…" value={settings.linkedin} onChange={(e) => set('linkedin', e.target.value)} />
+                  </AdminField>
                 </div>
-              ))}
-            </div>
-          </div>
+              </AdminSection>
+            ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '8px' }}>
-            <button
-              type="submit"
-              disabled={saving}
-              style={{
-                background: '#d4ff3f',
-                color: '#0e0e0c',
-                border: 'none',
-                padding: '12px 28px',
-                borderRadius: '6px',
-                fontWeight: 700,
-                fontSize: '14px',
-                fontFamily: 'Syne, sans-serif',
-                cursor: saving ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <Save size={16} />
-              <span>{saving ? 'Saving Settings...' : 'Save Settings'}</span>
-            </button>
+            {tab === 'highlights' ? (
+              <AdminSection title="Key metric highlights" icon={<BarChart3 size={15} />} description="The big numbers shown on your homepage.">
+                <div className="admin-stat-editor">
+                  {(settings.stats || []).map((st, idx) => (
+                    <div key={idx}>
+                      <input className="admin-input is-big" aria-label={`Stat ${idx + 1} value`} value={st.value} onChange={(e) => handleStatChange(idx, 'value', e.target.value)} />
+                      <input className="admin-input" aria-label={`Stat ${idx + 1} label`} value={st.label} onChange={(e) => handleStatChange(idx, 'label', e.target.value)} />
+                    </div>
+                  ))}
+                </div>
+              </AdminSection>
+            ) : null}
+
+            {tab === 'site' ? (
+              <>
+                <AdminSection title="Maintenance" icon={<Wrench size={15} />}>
+                  <AdminSwitch
+                    checked={ops.maintenanceMode}
+                    onChange={(v) => setOp('maintenanceMode', v)}
+                    label="Maintenance mode"
+                    description="The public site shows an offline page. /admin keeps working."
+                  />
+                </AdminSection>
+
+                <AdminSection title="Analytics & links" icon={<Shield size={15} />} description="GA and Plausible scripts load only after cookie consent. Turnstile, Resend and Sentry use env vars.">
+                  <div className="admin-form-grid">
+                    <AdminField label="GA4 measurement ID">
+                      <input className="admin-input" placeholder="G-XXXXXXXX" value={ops.gaMeasurementId} onChange={(e) => setOp('gaMeasurementId', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Plausible domain">
+                      <input className="admin-input" placeholder="example.com" value={ops.plausibleDomain} onChange={(e) => setOp('plausibleDomain', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Booking URL (Cal.com)" hint={urlHint(ops.bookingUrl)}>
+                      <input className="admin-input" placeholder="https://cal.com/…" value={ops.bookingUrl} onChange={(e) => setOp('bookingUrl', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="CV / resume URL" hint={urlHint(ops.cvUrl)}>
+                      <input className="admin-input" placeholder="https://…/cv.pdf" value={ops.cvUrl} onChange={(e) => setOp('cvUrl', e.target.value)} />
+                    </AdminField>
+                  </div>
+                </AdminSection>
+
+                <AdminSection
+                  title="Data retention"
+                  icon={<Trash2 size={15} />}
+                  description="Old page-view records are deleted after this many days."
+                  actions={
+                    <AdminButton variant="danger" onClick={() => void handlePurge()} disabled={purging}>
+                      {purging ? <span className="admin-spinner" aria-hidden="true" /> : <Trash2 size={13} />}
+                      {purging ? 'Purging…' : 'Purge now'}
+                    </AdminButton>
+                  }
+                >
+                  <AdminField label="Analytics retention (days)" hint="Between 7 and 365">
+                    <input
+                      type="number"
+                      className="admin-input"
+                      style={{ maxWidth: 160 }}
+                      min={7}
+                      max={365}
+                      value={ops.analyticsRetentionDays}
+                      onChange={(e) => setOp('analyticsRetentionDays', Number(e.target.value) || 90)}
+                    />
+                  </AdminField>
+                </AdminSection>
+              </>
+            ) : null}
           </div>
-        </form>
+        </>
       )}
+
+      <AdminSaveBar dirty={dirty} saving={saving} onSave={() => void handleSave()} onReset={handleReset} />
     </div>
   )
 }

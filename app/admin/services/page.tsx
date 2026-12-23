@@ -2,9 +2,19 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Plus, Pencil, Trash2, X } from 'lucide-react'
+import { Layers, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import {
+  AdminCounter,
+  AdminDrawer,
+  AdminSwitch,
+  AdminToolbar,
+  matchesQuery,
+  persistOrder,
+  useEditor,
+  useSortable,
+} from '@/components/admin/kit'
 
 interface ServiceItem {
   id: string
@@ -16,18 +26,19 @@ interface ServiceItem {
   is_published: boolean
 }
 
+type Filter = 'all' | 'published' | 'hidden'
+
+const EMPTY_FORM = { num: '01', tag: '', title: '', description: '', display_order: 1, is_published: true }
+
 export default function AdminServicesPage() {
   const [services, setServices] = useState<ServiceItem[]>([])
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<ServiceItem | null>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [num, setNum] = useState('01')
-  const [tag, setTag] = useState('')
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [displayOrder, setDisplayOrder] = useState(1)
-  const [isPublished, setIsPublished] = useState(true)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const editor = useEditor(EMPTY_FORM)
+  const { form, patch } = editor
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -47,247 +58,178 @@ export default function AdminServicesPage() {
 
   const openAdd = () => {
     setEditing(null)
-    setNum(String(services.length + 1).padStart(2, '0'))
-    setTag('')
-    setTitle('')
-    setDescription('')
-    setDisplayOrder(services.length + 1)
-    setIsPublished(true)
-    setIsModalOpen(true)
+    editor.start({ ...EMPTY_FORM, num: String(services.length + 1).padStart(2, '0'), display_order: services.length + 1 })
   }
 
-  const openEdit = (item: ServiceItem) => {
-    setEditing(item)
-    setNum(item.num)
-    setTag(item.tag)
-    setTitle(item.title)
-    setDescription(item.description)
-    setDisplayOrder(item.display_order)
-    setIsPublished(item.is_published)
-    setIsModalOpen(true)
+  const openEdit = (s: ServiceItem) => {
+    setEditing(s)
+    editor.start({
+      num: s.num,
+      tag: s.tag,
+      title: s.title,
+      description: s.description,
+      display_order: s.display_order,
+      is_published: s.is_published,
+    })
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
     const payload = {
-      num: num.trim(),
-      tag: tag.trim(),
-      title: title.trim(),
-      description: description.trim(),
-      display_order: displayOrder,
-      is_published: isPublished,
+      num: form.num.trim(),
+      tag: form.tag.trim(),
+      title: form.title.trim(),
+      description: form.description.trim(),
+      display_order: form.display_order,
+      is_published: form.is_published,
     }
-
-    if (editing) {
-      await supabase.from('services').update(payload).eq('id', editing.id)
-    } else {
-      await supabase.from('services').insert([payload])
-    }
-
+    const { error } = editing
+      ? await supabase.from('services').update(payload).eq('id', editing.id)
+      : await supabase.from('services').insert([payload])
     setSaving(false)
-    setIsModalOpen(false)
-    adminToast('Saved successfully')
-    fetchServices()
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    editor.close()
+    adminToast(editing ? 'Service updated' : 'Service added')
+    void fetchServices()
   }
 
-  const handleDelete = async (id: string) => {
-    if (!(await adminConfirm('Delete this service?'))) return
-    await supabase.from('services').delete().eq('id', id)
-    fetchServices()
-    adminToast('Deleted')
+  const handleDelete = async (s: ServiceItem) => {
+    if (!(await adminConfirm(`Delete the "${s.title}" service card?`))) return
+    const { error } = await supabase.from('services').delete().eq('id', s.id)
+    if (error) adminToast(error.message, 'err')
+    else {
+      setServices((list) => list.filter((x) => x.id !== s.id))
+      adminToast('Deleted')
+    }
   }
+
+  const togglePublished = async (s: ServiceItem, value: boolean) => {
+    setServices((list) => list.map((x) => (x.id === s.id ? { ...x, is_published: value } : x)))
+    const { error } = await supabase.from('services').update({ is_published: value }).eq('id', s.id)
+    if (error) {
+      adminToast(error.message, 'err')
+      setServices((list) => list.map((x) => (x.id === s.id ? { ...x, is_published: !value } : x)))
+    } else adminToast(value ? `“${s.title}” is visible on the homepage` : `“${s.title}” hidden`)
+  }
+
+  const visible = services.filter((s) => {
+    if (filter === 'published' && !s.is_published) return false
+    if (filter === 'hidden' && s.is_published) return false
+    return matchesQuery(query, s.title, s.tag, s.description)
+  })
+
+  const { itemProps, handleProps } = useSortable(
+    services,
+    async (next) => {
+      setServices(next)
+      setServices(await persistOrder(supabase, 'services', next))
+    },
+    filter === 'all' && !query.trim()
+  )
 
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '1000px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-        <div>
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0' }}>
-            Services (What I Do)
-          </h1>
-          <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255,255,255,0.5)' }}>
-            Manage homepage service cards shown publicly.
-          </p>
-        </div>
-        <button
-          onClick={openAdd}
-          style={{
-            background: '#d4ff3f',
-            color: '#0e0e0c',
-            border: 'none',
-            padding: '10px 18px',
-            borderRadius: '6px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <Plus size={16} /> Add Service
-        </button>
-      </div>
+    <div>
+      <AdminPageHeader
+        title="Services (What I Do)"
+        description="Homepage service cards. Drag the grip to reorder; the switch hides a card without deleting it."
+        actions={
+          <AdminButton variant="primary" onClick={openAdd} data-hotkey="new" title="New service (N)">
+            <Plus size={15} /> Add service
+          </AdminButton>
+        }
+      />
+
+      <AdminToolbar search={query} onSearch={setQuery} placeholder="Search services…" count={`${visible.length} of ${services.length}`}>
+        {(['all', 'published', 'hidden'] as Filter[]).map((f) => (
+          <AdminChip key={f} active={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'All' : f === 'published' ? 'Visible' : 'Hidden'}
+            <span className="admin-chip-count">
+              {f === 'all' ? services.length : services.filter((s) => (f === 'published' ? s.is_published : !s.is_published)).length}
+            </span>
+          </AdminChip>
+        ))}
+      </AdminToolbar>
 
       {loading ? (
-        <AdminSkeleton />
+        <AdminSkeleton rows={5} />
+      ) : services.length === 0 ? (
+        <AdminEmpty icon={<Layers size={22} />} action={<AdminButton variant="primary" onClick={openAdd}><Plus size={14} /> Add a service</AdminButton>}>
+          No service cards yet.
+        </AdminEmpty>
+      ) : visible.length === 0 ? (
+        <AdminEmpty icon={<Layers size={22} />}>Nothing matches these filters.</AdminEmpty>
       ) : (
-        <div style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', overflow: 'hidden' }}>
-          {services.map((s) => (
-            <div
-              key={s.id}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '60px 1fr auto',
-                gap: '16px',
-                padding: '16px 18px',
-                borderBottom: '1px solid rgba(255,255,255,0.06)',
-                alignItems: 'center',
-              }}
-            >
-              <span style={{ fontFamily: 'IBM Plex Mono, monospace', color: '#d4ff3f' }}>{s.num}</span>
-              <div>
-                <div style={{ fontWeight: 700 }}>{s.title}</div>
-                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
-                  {s.tag} · {s.is_published ? 'Published' : 'Hidden'}
+        <div className="admin-list">
+          {visible.map((s) => (
+            <div key={s.id} className="admin-row" {...itemProps(s.id)} style={s.is_published ? undefined : { opacity: 0.6 }}>
+              <button {...handleProps(s.id)} />
+              <span className="admin-order" style={{ fontSize: 13 }}>
+                {s.num}
+              </span>
+              <div className="admin-row-main">
+                <div className="admin-row-title">
+                  {s.title}
+                  {s.tag ? <span className="admin-tag is-accent">{s.tag}</span> : null}
                 </div>
+                <div className="admin-row-sub">{s.description}</div>
               </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button onClick={() => openEdit(s)} style={iconBtn}>
-                  <Pencil size={14} />
-                </button>
-                <button onClick={() => void handleDelete(s.id)} style={iconBtn}>
-                  <Trash2 size={14} />
-                </button>
+              <div className="admin-row-actions">
+                <AdminSwitch size="sm" checked={s.is_published} onChange={(v) => void togglePublished(s, v)} label={s.is_published ? 'Visible' : 'Hidden'} />
+                <AdminButton className="admin-btn-sm" onClick={() => openEdit(s)}>
+                  <Pencil size={12} /> Edit
+                </AdminButton>
+                <AdminButton className="admin-btn-sm" variant="danger" onClick={() => void handleDelete(s)}>
+                  <Trash2 size={12} /> Delete
+                </AdminButton>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {isModalOpen && (
-        <div className="admin-modal-overlay"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.7)',
-            display: 'grid',
-            placeItems: 'center',
-            zIndex: 200,
-            padding: '20px',
-          }}
-        >
-          <form className="admin-modal"
-            onSubmit={handleSave}
-            style={{
-              width: '100%',
-              maxWidth: '520px',
-              background: '#121210',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: '10px',
-              padding: '24px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '18px' }}>
-              <h3 style={{ margin: 0 }}>{editing ? 'Edit service' : 'Add service'}</h3>
-              <button type="button" onClick={() => setIsModalOpen(false)} style={iconBtn}>
-                <X size={16} />
-              </button>
+      <AdminDrawer
+        open={editor.open}
+        title={editing ? 'Edit service' : 'New service'}
+        onClose={editor.close}
+        onSubmit={handleSave}
+        dirty={editor.dirty}
+        saving={saving}
+        submitLabel={editing ? 'Save changes' : 'Add service'}
+        preview={
+          <div className="admin-pv-card">
+            <div className="admin-pv-body">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="admin-pv-stat" style={{ border: 'none', padding: 0 }}>
+                  <strong>{form.num || '01'}</strong>
+                </span>
+                {form.tag ? <span className="admin-tag is-accent">{form.tag}</span> : null}
+              </div>
+              <div className="admin-pv-title">{form.title || <span className="admin-pv-placeholder">Service title</span>}</div>
+              <div className="admin-pv-text">{form.description || <span className="admin-pv-placeholder">Describe what you deliver.</span>}</div>
             </div>
-
-            <Field label="Number" value={num} onChange={setNum} />
-            <Field label="Tag" value={tag} onChange={setTag} />
-            <Field label="Title" value={title} onChange={setTitle} required />
-            <label style={labelStyle}>
-              Description
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={4}
-                required
-                style={{ ...inputStyle, resize: 'vertical' }}
-              />
-            </label>
-            <Field
-              label="Display order"
-              value={String(displayOrder)}
-              onChange={(v) => setDisplayOrder(Number(v) || 0)}
-            />
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', fontSize: '13px' }}>
-              <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
-              Published on homepage
-            </label>
-
-            <button
-              type="submit"
-              disabled={saving}
-              style={{
-                width: '100%',
-                background: '#d4ff3f',
-                color: '#0e0e0c',
-                border: 'none',
-                padding: '12px',
-                borderRadius: '6px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {saving ? 'Saving…' : 'Save service'}
-            </button>
-          </form>
+          </div>
+        }
+      >
+        <div className="admin-form-grid">
+          <AdminField label="Number">
+            <input className="admin-input" value={form.num} onChange={(e) => patch({ num: e.target.value })} />
+          </AdminField>
+          <AdminField label="Tag">
+            <input className="admin-input" placeholder="Backend" value={form.tag} onChange={(e) => patch({ tag: e.target.value })} />
+          </AdminField>
         </div>
-      )}
+        <AdminField label="Title" required>
+          <input className="admin-input" required value={form.title} onChange={(e) => patch({ title: e.target.value })} />
+        </AdminField>
+        <AdminField label="Description" required aside={<AdminCounter value={form.description} max={260} ideal={140} />}>
+          <textarea className="admin-textarea" required rows={5} value={form.description} onChange={(e) => patch({ description: e.target.value })} />
+        </AdminField>
+        <AdminSwitch checked={form.is_published} onChange={(v) => patch({ is_published: v })} label="Visible on homepage" />
+      </AdminDrawer>
     </div>
-  )
-}
-
-const iconBtn: React.CSSProperties = {
-  background: 'transparent',
-  border: '1px solid rgba(255,255,255,0.12)',
-  color: '#fff',
-  borderRadius: '6px',
-  padding: '8px',
-  cursor: 'pointer',
-}
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  marginBottom: '12px',
-  fontSize: '12px',
-  color: 'rgba(255,255,255,0.6)',
-  fontFamily: 'IBM Plex Mono, monospace',
-}
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  marginTop: '6px',
-  background: '#0a0a08',
-  border: '1px solid rgba(255,255,255,0.12)',
-  color: '#fff',
-  padding: '10px 12px',
-  borderRadius: '6px',
-  boxSizing: 'border-box',
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  required,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  required?: boolean
-}) {
-  return (
-    <label style={labelStyle}>
-      {label}
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        style={inputStyle}
-      />
-    </label>
   )
 }

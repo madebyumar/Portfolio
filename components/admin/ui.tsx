@@ -270,17 +270,65 @@ export function AdminBadge({
 export function AdminField({
   label,
   children,
+  hint,
+  aside,
+  required,
+  className,
 }: {
   label: string
   children: React.ReactNode
+  hint?: React.ReactNode
+  aside?: React.ReactNode
+  required?: boolean
+  className?: string
 }) {
   return (
-    <div className="admin-field">
-      <label>{label}</label>
+    <div className={['admin-field', className].filter(Boolean).join(' ')}>
+      <div className="admin-field-head">
+        <label>
+          {label}
+          {required ? <span className="admin-field-req"> *</span> : null}
+        </label>
+        {aside}
+      </div>
       {children}
+      {hint ? <div className="admin-field-hint">{hint}</div> : null}
     </div>
   )
 }
+
+/** Card section with an icon title, used to group form fields. */
+export function AdminSection({
+  title,
+  icon,
+  description,
+  actions,
+  children,
+}: {
+  title: string
+  icon?: React.ReactNode
+  description?: React.ReactNode
+  actions?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <section className="admin-card admin-section">
+      <div className="admin-section-head">
+        <div>
+          <h2 className="admin-card-title" style={{ margin: 0 }}>
+            {icon}
+            <span>{title}</span>
+          </h2>
+          {description ? <p className="admin-section-desc">{description}</p> : null}
+        </div>
+        {actions}
+      </div>
+      <div className="admin-section-body">{children}</div>
+    </section>
+  )
+}
+
+export { RelativeTime } from './relative-time'
 
 export function AdminBarRow({
   label,

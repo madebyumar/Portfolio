@@ -507,7 +507,7 @@ export default function AdminAnalyticsPage() {
 
           <AdminCard title="Visitor activity log" icon={<MapPin size={15} />}>
             <div className="admin-table-wrap">
-              <table className="admin-table">
+              <table className="admin-table is-responsive">
                 <thead>
                   <tr>
                     <th>When</th>
@@ -520,13 +520,13 @@ export default function AdminAnalyticsPage() {
                 <tbody>
                   {filtered.slice(0, 80).map((v) => (
                     <tr key={v.id}>
-                      <td>{new Date(v.created_at).toLocaleString()}</td>
-                      <td>
+                      <td data-label="When">{new Date(v.created_at).toLocaleString()}</td>
+                      <td data-label="Location">
                         {(v.city ? `${v.city}, ` : '') + (v.region ? `${v.region}, ` : '') + (v.country_name || v.country_code || 'Unknown')}
                       </td>
-                      <td>{v.path}</td>
-                      <td>{v.utm_source || v.referrer_host || 'Direct'}</td>
-                      <td>
+                      <td data-label="Page">{v.path}</td>
+                      <td data-label="Source">{v.utm_source || v.referrer_host || 'Direct'}</td>
+                      <td data-label="Device">
                         {(v.device || '—') + (v.browser ? ` · ${v.browser}` : '')}
                       </td>
                     </tr>

@@ -208,20 +208,4 @@ export function VisitsChart({ timestamps }: { timestamps: string[] }) {
   )
 }
 
-export function RelativeTime({ iso }: { iso: string }) {
-  const [text, setText] = useState('')
-  useEffect(() => {
-    const update = () => {
-      const diff = Math.max(0, Date.now() - new Date(iso).getTime())
-      const m = Math.floor(diff / 60000)
-      if (m < 1) setText('just now')
-      else if (m < 60) setText(`${m}m ago`)
-      else if (m < 1440) setText(`${Math.floor(m / 60)}h ago`)
-      else setText(`${Math.floor(m / 1440)}d ago`)
-    }
-    update()
-    const t = window.setInterval(update, 60000)
-    return () => window.clearInterval(t)
-  }, [iso])
-  return <span suppressHydrationWarning>{text}</span>
-}
+export { RelativeTime } from './relative-time'

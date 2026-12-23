@@ -1,10 +1,25 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Plus, Pencil, Trash2, Star, CheckCircle2, Circle, X } from 'lucide-react'
-import { AdminButton, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import { Briefcase, ExternalLink, ImageIcon, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { AdminBadge, AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import {
+  AdminAlert,
+  AdminCounter,
+  AdminDrawer,
+  AdminSwitch,
+  AdminToolbar,
+  AdminViewToggle,
+  SerpPreview,
+  matchesQuery,
+  persistOrder,
+  slugify,
+  useEditor,
+  useSortable,
+  useViewMode,
+} from '@/components/admin/kit'
 
 interface Project {
   id: string
@@ -31,37 +46,50 @@ interface Project {
   deleted_at?: string | null
 }
 
+type Filter = 'all' | 'published' | 'draft' | 'featured'
+
+const EMPTY_FORM = {
+  slug: '',
+  title: '',
+  category: '',
+  context: '',
+  blurb: '',
+  img: '',
+  tech: '',
+  stat: '',
+  stat_label: '',
+  problem: '',
+  solution: '',
+  highlights: '',
+  live_url: '',
+  github_url: '',
+  display_order: 0,
+  is_featured: false,
+  is_published: true,
+  meta_title: '',
+  meta_description: '',
+  og_image: '',
+}
+
+type ProjectForm = typeof EMPTY_FORM
+
+const splitList = (v: string, sep: string | RegExp) =>
+  v
+    .split(sep)
+    .map((s) => s.trim())
+    .filter(Boolean)
+
 export default function AdminProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
-  const [editingProject, setEditingProject] = useState<Project | null>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editing, setEditing] = useState<Project | null>(null)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-
-  // Form states
-  const [formData, setFormData] = useState({
-    slug: '',
-    title: '',
-    category: '',
-    context: '',
-    blurb: '',
-    img: '',
-    tech: '',
-    stat: '',
-    stat_label: '',
-    problem: '',
-    solution: '',
-    highlights: '',
-    live_url: '',
-    github_url: '',
-    display_order: 0,
-    is_featured: false,
-    is_published: true,
-    meta_title: '',
-    meta_description: '',
-    og_image: '',
-  })
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [view, setView] = useViewMode('projects', 'list')
+  const editor = useEditor<ProjectForm>(EMPTY_FORM)
+  const { form, patch } = editor
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -73,72 +101,60 @@ export default function AdminProjectsPage() {
       .is('deleted_at', null)
       .order('display_order', { ascending: true })
 
-    if (error) {
-      setErrorMsg(error.message)
-    } else {
-      setProjects(data || [])
-    }
+    if (error) setErrorMsg(error.message)
+    else setProjects(data || [])
     setLoading(false)
   }, [supabase])
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchProjects() }, 0)
+    const timer = setTimeout(() => {
+      void fetchProjects()
+    }, 0)
     return () => clearTimeout(timer)
   }, [fetchProjects])
 
-  const openAddModal = () => {
-    setEditingProject(null)
-    setFormData({
-      slug: '',
-      title: '',
-      category: '',
-      context: '',
-      blurb: '',
-      img: '',
-      tech: '',
-      stat: '',
-      stat_label: '',
-      problem: '',
-      solution: '',
-      highlights: '',
-      live_url: '',
-      github_url: '',
-      display_order: projects.length + 1,
-      is_featured: false,
-      is_published: true,
-      meta_title: '',
-      meta_description: '',
-      og_image: '',
-    })
-    setIsModalOpen(true)
+  const openAdd = () => {
+    setEditing(null)
+    editor.start({ ...EMPTY_FORM, display_order: projects.length + 1 })
   }
 
-  const openEditModal = (proj: Project) => {
-    setEditingProject(proj)
-    setFormData({
-      slug: proj.slug,
-      title: proj.title,
-      category: proj.category,
-      context: proj.context || '',
-      blurb: proj.blurb,
-      img: proj.img || '',
-      tech: (proj.tech || []).join(', '),
-      stat: proj.stat || '',
-      stat_label: proj.stat_label || '',
-      problem: proj.problem || '',
-      solution: proj.solution || '',
-      highlights: (proj.highlights || []).join('\n'),
-      live_url: proj.live_url || '',
-      github_url: proj.github_url || '',
-      display_order: proj.display_order,
-      is_featured: proj.is_featured,
-      is_published: proj.is_published,
-      meta_title: proj.meta_title || '',
-      meta_description: proj.meta_description || '',
-      og_image: proj.og_image || '',
+  const openEdit = (p: Project) => {
+    setEditing(p)
+    editor.start({
+      slug: p.slug,
+      title: p.title,
+      category: p.category,
+      context: p.context || '',
+      blurb: p.blurb,
+      img: p.img || '',
+      tech: (p.tech || []).join(', '),
+      stat: p.stat || '',
+      stat_label: p.stat_label || '',
+      problem: p.problem || '',
+      solution: p.solution || '',
+      highlights: (p.highlights || []).join('\n'),
+      live_url: p.live_url || '',
+      github_url: p.github_url || '',
+      display_order: p.display_order,
+      is_featured: p.is_featured,
+      is_published: p.is_published,
+      meta_title: p.meta_title || '',
+      meta_description: p.meta_description || '',
+      og_image: p.og_image || '',
     })
-    setIsModalOpen(true)
   }
+
+  // Opened from Overview quick actions / Ctrl+K with ?new=1.
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (loading || autoOpened.current) return
+    if (new URLSearchParams(window.location.search).get('new') !== '1') return
+    autoOpened.current = true
+    window.history.replaceState(null, '', window.location.pathname)
+    const timer = setTimeout(() => openAdd(), 0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -146,480 +162,360 @@ export default function AdminProjectsPage() {
     setErrorMsg(null)
 
     const payload = {
-      slug: formData.slug.trim(),
-      title: formData.title.trim(),
-      category: formData.category.trim(),
-      context: formData.context.trim() || null,
-      blurb: formData.blurb.trim(),
-      img: formData.img.trim() || null,
-      tech: formData.tech.split(',').map(s => s.trim()).filter(Boolean),
-      stat: formData.stat.trim() || null,
-      stat_label: formData.stat_label.trim() || null,
-      problem: formData.problem.trim() || null,
-      solution: formData.solution.trim() || null,
-      highlights: formData.highlights.split('\n').map(s => s.trim()).filter(Boolean),
-      live_url: formData.live_url.trim() || null,
-      github_url: formData.github_url.trim() || null,
-      meta_title: formData.meta_title.trim() || null,
-      meta_description: formData.meta_description.trim() || null,
-      og_image: formData.og_image.trim() || null,
-      display_order: Number(formData.display_order) || 0,
-      is_featured: formData.is_featured,
-      is_published: formData.is_published,
+      slug: form.slug.trim(),
+      title: form.title.trim(),
+      category: form.category.trim(),
+      context: form.context.trim() || null,
+      blurb: form.blurb.trim(),
+      img: form.img.trim() || null,
+      tech: splitList(form.tech, ','),
+      stat: form.stat.trim() || null,
+      stat_label: form.stat_label.trim() || null,
+      problem: form.problem.trim() || null,
+      solution: form.solution.trim() || null,
+      highlights: splitList(form.highlights, '\n'),
+      live_url: form.live_url.trim() || null,
+      github_url: form.github_url.trim() || null,
+      meta_title: form.meta_title.trim() || null,
+      meta_description: form.meta_description.trim() || null,
+      og_image: form.og_image.trim() || null,
+      display_order: Number(form.display_order) || 0,
+      is_featured: form.is_featured,
+      is_published: form.is_published,
     }
 
-    if (editingProject) {
-      const { error } = await supabase
-        .from('projects')
-        .update(payload)
-        .eq('id', editingProject.id)
-
-      if (error) {
-        setErrorMsg(error.message)
-        setSaving(false)
-        return
-      }
-    } else {
-      const { error } = await supabase
-        .from('projects')
-        .insert([payload])
-
-      if (error) {
-        setErrorMsg(error.message)
-        setSaving(false)
-        return
-      }
-    }
+    const { error } = editing
+      ? await supabase.from('projects').update(payload).eq('id', editing.id)
+      : await supabase.from('projects').insert([payload])
 
     setSaving(false)
-    setIsModalOpen(false)
-    adminToast('Saved successfully')
-    fetchProjects()
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    editor.close()
+    adminToast(editing ? 'Project updated' : 'Project created')
+    void fetchProjects()
   }
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!(await adminConfirm(`Move "${title}" to trash?`))) return
+  const handleDelete = async (p: Project) => {
+    if (!(await adminConfirm(`Move "${p.title}" to trash? It disappears from the site.`, { confirmLabel: 'Move to trash' }))) return
     const { error } = await supabase
       .from('projects')
       .update({ deleted_at: new Date().toISOString(), is_published: false })
-      .eq('id', id)
-    if (error) {
-      adminToast(error.message, 'err')
-    } else {
+      .eq('id', p.id)
+    if (error) adminToast(error.message, 'err')
+    else {
+      setProjects((list) => list.filter((x) => x.id !== p.id))
       adminToast('Moved to trash')
-      fetchProjects()
     }
   }
 
-  const togglePublished = async (proj: Project) => {
-    const { error } = await supabase
-      .from('projects')
-      .update({ is_published: !proj.is_published })
-      .eq('id', proj.id)
-
+  const updateFlag = async (p: Project, field: 'is_published' | 'is_featured', value: boolean) => {
+    setProjects((list) => list.map((x) => (x.id === p.id ? { ...x, [field]: value } : x)))
+    const { error } = await supabase.from('projects').update({ [field]: value }).eq('id', p.id)
     if (error) {
       adminToast(error.message, 'err')
+      setProjects((list) => list.map((x) => (x.id === p.id ? { ...x, [field]: !value } : x)))
     } else {
-      fetchProjects()
+      adminToast(
+        field === 'is_published'
+          ? value
+            ? `“${p.title}” is now live`
+            : `“${p.title}” moved to drafts`
+          : value
+            ? 'Marked as featured'
+            : 'Removed from featured'
+      )
     }
   }
 
-  // Opened from Overview quick actions / Ctrl+K with ?new=1.
-  const autoOpened = React.useRef(false)
-  useEffect(() => {
-    if (loading || autoOpened.current) return
-    if (new URLSearchParams(window.location.search).get('new') !== '1') return
-    autoOpened.current = true
-    window.history.replaceState(null, '', window.location.pathname)
-    const timer = setTimeout(() => openAddModal(), 0)
-    return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading])
+  const counts = useMemo(
+    () => ({
+      all: projects.length,
+      published: projects.filter((p) => p.is_published).length,
+      draft: projects.filter((p) => !p.is_published).length,
+      featured: projects.filter((p) => p.is_featured).length,
+    }),
+    [projects]
+  )
+
+  const visible = projects.filter((p) => {
+    if (filter === 'published' && !p.is_published) return false
+    if (filter === 'draft' && p.is_published) return false
+    if (filter === 'featured' && !p.is_featured) return false
+    return matchesQuery(query, p.title, p.slug, p.category, p.context, p.tech)
+  })
+
+  const canReorder = filter === 'all' && !query.trim()
+  const { itemProps, handleProps } = useSortable(
+    projects,
+    async (next) => {
+      setProjects(next)
+      setProjects(await persistOrder(supabase, 'projects', next))
+    },
+    canReorder
+  )
+
+  const tech = splitList(form.tech, ',')
+  const highlights = splitList(form.highlights, '\n')
 
   return (
-    <div suppressHydrationWarning>
+    <div>
       <AdminPageHeader
         title="Projects & Case Studies"
-        description="Manage selected work, SEO fields, and publish state."
+        description="Manage selected work, SEO fields, and publish state. Drag the grip to reorder."
         actions={
-          <AdminButton variant="primary" onClick={openAddModal}>
-            <Plus size={16} /> Add Project
+          <AdminButton variant="primary" onClick={openAdd} data-hotkey="new" title="New project (N)">
+            <Plus size={15} /> Add project
           </AdminButton>
         }
       />
-      {errorMsg && (
-        <div style={{ background: 'rgba(255,80,80,0.1)', border: '1px solid rgba(255,80,80,0.3)', color: '#ff7b7b', padding: '12px 16px', borderRadius: '6px', marginBottom: '20px' }}>
-          {errorMsg}
-        </div>
-      )}
 
-      {/* Projects Table */}
+      {errorMsg ? (
+        <AdminAlert tone="err" onDismiss={() => setErrorMsg(null)}>
+          {errorMsg}
+        </AdminAlert>
+      ) : null}
+
+      <AdminToolbar
+        search={query}
+        onSearch={setQuery}
+        placeholder="Search title, slug, tech…"
+        count={`${visible.length} of ${projects.length}`}
+        right={<AdminViewToggle value={view} onChange={setView} />}
+      >
+        {(['all', 'published', 'draft', 'featured'] as Filter[]).map((f) => (
+          <AdminChip key={f} active={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'All' : f === 'published' ? 'Published' : f === 'draft' ? 'Drafts' : 'Featured'}
+            <span className="admin-chip-count">{counts[f]}</span>
+          </AdminChip>
+        ))}
+      </AdminToolbar>
+
       {loading ? (
-        <AdminSkeleton />
+        <AdminSkeleton variant={view === 'grid' ? 'cards' : 'table'} rows={6} />
       ) : projects.length === 0 ? (
-        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '48px', textAlign: 'center' }}>
-          <p style={{ margin: '0 0 16px 0', color: 'rgba(255,255,255,0.5)' }}>No projects found in database.</p>
-          <button onClick={openAddModal} style={{ background: '#d4ff3f', color: '#0e0e0c', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>
-            Create First Project
-          </button>
+        <AdminEmpty
+          icon={<Briefcase size={22} />}
+          action={
+            <AdminButton variant="primary" onClick={openAdd}>
+              <Plus size={14} /> Create your first project
+            </AdminButton>
+          }
+        >
+          No projects yet. Case studies you add here appear in the Selected Work section.
+        </AdminEmpty>
+      ) : visible.length === 0 ? (
+        <AdminEmpty icon={<Briefcase size={22} />} action={<AdminButton onClick={() => { setQuery(''); setFilter('all') }}>Clear filters</AdminButton>}>
+          Nothing matches these filters.
+        </AdminEmpty>
+      ) : view === 'grid' ? (
+        <div className="admin-tile-grid">
+          {visible.map((p) => (
+            <div key={p.id} className="admin-tile" {...itemProps(p.id)}>
+              <div className="admin-tile-media" style={p.img ? { backgroundImage: `url(${p.img})` } : undefined}>
+                {!p.img ? <ImageIcon size={26} /> : null}
+                <div className="admin-tile-badges">
+                  <AdminBadge tone={p.is_published ? 'ok' : 'default'}>{p.is_published ? 'Live' : 'Draft'}</AdminBadge>
+                  <button
+                    type="button"
+                    className={['admin-star-btn', p.is_featured ? 'is-on' : ''].join(' ')}
+                    onClick={() => void updateFlag(p, 'is_featured', !p.is_featured)}
+                    aria-label={p.is_featured ? 'Unfeature' : 'Feature'}
+                    title={p.is_featured ? 'Featured' : 'Mark as featured'}
+                  >
+                    <Star size={16} />
+                  </button>
+                </div>
+              </div>
+              <div className="admin-tile-body">
+                <span className="admin-tile-kicker">{p.category}</span>
+                <span className="admin-tile-title">{p.title}</span>
+                <span className="admin-tile-text">{p.blurb}</span>
+              </div>
+              <div className="admin-tile-foot">
+                <AdminSwitch size="sm" checked={p.is_published} onChange={(v) => void updateFlag(p, 'is_published', v)} label={p.is_published ? 'Live' : 'Draft'} />
+                <div className="admin-row-actions">
+                  <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/project/${p.slug}`} target="_blank" rel="noreferrer" title="View live">
+                    <ExternalLink size={13} />
+                  </a>
+                  <AdminButton className="admin-btn-sm" onClick={() => openEdit(p)}>
+                    <Pencil size={12} /> Edit
+                  </AdminButton>
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(p)} aria-label="Delete">
+                    <Trash2 size={13} />
+                  </AdminButton>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
-        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13.5px' }}>
-            <thead>
-              <tr style={{ background: '#161614', borderBottom: '1px solid rgba(255,255,255,0.08)', fontFamily: 'IBM Plex Mono, monospace', fontSize: '11px', color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase' }}>
-                <th style={{ padding: '14px 18px' }}>Order</th>
-                <th style={{ padding: '14px 18px' }}>Project</th>
-                <th style={{ padding: '14px 18px' }}>Category</th>
-                <th style={{ padding: '14px 18px' }}>Status</th>
-                <th style={{ padding: '14px 18px', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((proj) => (
-                <tr key={proj.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                  <td style={{ padding: '16px 18px', fontFamily: 'IBM Plex Mono, monospace', color: '#d4ff3f', width: '60px' }}>
-                    #{proj.display_order}
-                  </td>
-                  <td style={{ padding: '16px 18px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontWeight: 700, fontSize: '14.5px', color: '#fff' }}>{proj.title}</span>
-                      {proj.is_featured && (
-                        <Star size={13} fill="#d4ff3f" color="#d4ff3f" />
-                      )}
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', fontFamily: 'IBM Plex Mono, monospace', marginTop: '2px' }}>
-                      /{proj.slug}
-                    </div>
-                  </td>
-                  <td style={{ padding: '16px 18px', color: 'rgba(255,255,255,0.7)', fontSize: '13px' }}>
-                    {proj.category}
-                  </td>
-                  <td style={{ padding: '16px 18px' }}>
-                    <button
-                      onClick={() => togglePublished(proj)}
-                      style={{
-                        background: proj.is_published ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                        color: proj.is_published ? '#4ade80' : 'rgba(255, 255, 255, 0.4)',
-                        border: 'none',
-                        padding: '4px 10px',
-                        borderRadius: '4px',
-                        fontSize: '11px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px'
-                      }}
-                    >
-                      {proj.is_published ? <CheckCircle2 size={12} /> : <Circle size={12} />}
-                      <span>{proj.is_published ? 'Published' : 'Draft'}</span>
-                    </button>
-                  </td>
-                  <td style={{ padding: '16px 18px', textAlign: 'right' }}>
-                    <button
-                      onClick={() => openEditModal(proj)}
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        color: '#fff',
-                        padding: '6px 12px',
-                        borderRadius: '4px',
-                        fontSize: '12px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        marginRight: '8px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <Pencil size={12} />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      onClick={() => handleDelete(proj.id, proj.title)}
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid rgba(255, 80, 80, 0.25)',
-                        color: '#ff7b7b',
-                        padding: '6px 12px',
-                        borderRadius: '4px',
-                        fontSize: '12px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <Trash2 size={12} />
-                      <span>Delete</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Add / Edit Modal Drawer */}
-      {isModalOpen && (
-        <div className="admin-modal-overlay" style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 1000,
-          padding: '20px'
-        }}>
-          <div className="admin-modal" style={{
-            background: '#141412',
-            border: '1px solid rgba(255,255,255,0.12)',
-            borderRadius: '10px',
-            width: '100%',
-            maxWidth: '740px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 24px 70px rgba(0,0,0,0.8)'
-          }}>
-            <div style={{ padding: '20px 26px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '20px', margin: 0 }}>
-                {editingProject ? 'Edit Project' : 'Add New Project'}
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                <X size={20} />
-              </button>
+        <div className="admin-list">
+          {visible.map((p) => (
+            <div key={p.id} className="admin-row" {...itemProps(p.id)}>
+              <button {...handleProps(p.id)} />
+              <div className="admin-thumb" style={p.img ? { backgroundImage: `url(${p.img})` } : undefined}>
+                {!p.img ? <ImageIcon size={18} /> : null}
+              </div>
+              <div className="admin-row-main">
+                <div className="admin-row-title">
+                  <span className="admin-order">#{p.display_order}</span>
+                  {p.title}
+                  <button
+                    type="button"
+                    className={['admin-star-btn', p.is_featured ? 'is-on' : ''].join(' ')}
+                    onClick={() => void updateFlag(p, 'is_featured', !p.is_featured)}
+                    aria-label={p.is_featured ? 'Unfeature' : 'Feature'}
+                    title={p.is_featured ? 'Featured' : 'Mark as featured'}
+                  >
+                    <Star size={14} />
+                  </button>
+                </div>
+                <div className="admin-row-sub">
+                  /{p.slug} · {p.category}
+                  {p.tech?.length ? ` · ${p.tech.slice(0, 4).join(', ')}` : ''}
+                </div>
+              </div>
+              <div className="admin-row-actions">
+                <AdminSwitch size="sm" checked={p.is_published} onChange={(v) => void updateFlag(p, 'is_published', v)} label={p.is_published ? 'Live' : 'Draft'} />
+                <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/project/${p.slug}`} target="_blank" rel="noreferrer" title="View live">
+                  <ExternalLink size={13} />
+                </a>
+                <AdminButton className="admin-btn-sm" onClick={() => openEdit(p)}>
+                  <Pencil size={12} /> Edit
+                </AdminButton>
+                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(p)} aria-label="Delete">
+                  <Trash2 size={13} />
+                </AdminButton>
+              </div>
             </div>
-
-            <form onSubmit={handleSave} style={{ overflowY: 'auto', padding: '24px 26px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>TITLE *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => {
-                      const title = e.target.value
-                      setFormData({
-                        ...formData,
-                        title,
-                        slug: editingProject ? formData.slug : title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-                      })
-                    }}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SLUG *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.slug}
-                    onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 80px', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>CATEGORY *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="AI · Computer Vision"
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>CONTEXT / COMPANY</label>
-                  <input
-                    type="text"
-                    placeholder="Aibitsoft · Backend + AI Engineer"
-                    value={formData.context}
-                    onChange={(e) => setFormData({ ...formData, context: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>ORDER</label>
-                  <input
-                    type="number"
-                    value={formData.display_order}
-                    onChange={(e) => setFormData({ ...formData, display_order: Number(e.target.value) })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>BLURB (SHORT SUMMARY) *</label>
-                <textarea
-                  required
-                  rows={2}
-                  value={formData.blurb}
-                  onChange={(e) => setFormData({ ...formData, blurb: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>IMAGE URL</label>
-                <input
-                  type="text"
-                  placeholder="https://... or /images/works/project.png"
-                  value={formData.img}
-                  onChange={(e) => setFormData({ ...formData, img: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>TECH STACK (COMMA SEPARATED)</label>
-                  <input
-                    type="text"
-                    placeholder="Python, YOLO, OpenCV"
-                    value={formData.tech}
-                    onChange={(e) => setFormData({ ...formData, tech: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>STAT VALUE</label>
-                  <input
-                    type="text"
-                    placeholder="94%"
-                    value={formData.stat}
-                    onChange={(e) => setFormData({ ...formData, stat: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>STAT LABEL</label>
-                  <input
-                    type="text"
-                    placeholder="accuracy"
-                    value={formData.stat_label}
-                    onChange={(e) => setFormData({ ...formData, stat_label: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>HIGHLIGHTS (ONE BULLET PER LINE)</label>
-                <textarea
-                  rows={3}
-                  placeholder="Detects smartwatches in real time&#10;Runs on Raspberry Pi"
-                  value={formData.highlights}
-                  onChange={(e) => setFormData({ ...formData, highlights: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>THE PROBLEM</label>
-                  <textarea
-                    rows={2}
-                    value={formData.problem}
-                    onChange={(e) => setFormData({ ...formData, problem: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>THE SOLUTION</label>
-                  <textarea
-                    rows={2}
-                    value={formData.solution}
-                    onChange={(e) => setFormData({ ...formData, solution: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO TITLE</label>
-                  <input
-                    type="text"
-                    value={formData.meta_title}
-                    onChange={(e) => setFormData({ ...formData, meta_title: e.target.value })}
-                    placeholder="Optional meta title"
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>OG IMAGE URL</label>
-                  <input
-                    type="text"
-                    value={formData.og_image}
-                    onChange={(e) => setFormData({ ...formData, og_image: e.target.value })}
-                    placeholder="Optional Open Graph image"
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO DESCRIPTION</label>
-                <textarea
-                  rows={2}
-                  value={formData.meta_description}
-                  onChange={(e) => setFormData({ ...formData, meta_description: e.target.value })}
-                  placeholder="Optional meta description"
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '20px', alignItems: 'center', marginTop: '6px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                  <input
-                    type="checkbox"
-                    checked={formData.is_published}
-                    onChange={(e) => setFormData({ ...formData, is_published: e.target.checked })}
-                  />
-                  <span>Published on Website</span>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                  <input
-                    type="checkbox"
-                    checked={formData.is_featured}
-                    onChange={(e) => setFormData({ ...formData, is_featured: e.target.checked })}
-                  />
-                  <span>Featured Project</span>
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', padding: '10px 18px', borderRadius: '6px', cursor: 'pointer' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ background: '#d4ff3f', color: '#0e0e0c', border: 'none', padding: '10px 22px', borderRadius: '6px', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}
-                >
-                  {saving ? 'Saving...' : 'Save Project'}
-                </button>
-              </div>
-            </form>
-          </div>
+          ))}
         </div>
       )}
+
+      <AdminDrawer
+        open={editor.open}
+        title={editing ? 'Edit project' : 'New project'}
+        subtitle={editing ? `/project/${editing.slug}` : 'Case study shown in Selected Work'}
+        onClose={editor.close}
+        onSubmit={handleSave}
+        dirty={editor.dirty}
+        saving={saving}
+        submitLabel={editing ? 'Save changes' : 'Create project'}
+        size="xl"
+        preview={
+          <>
+            <div className="admin-pv-card">
+              <div className="admin-pv-media" style={form.img ? { backgroundImage: `url(${form.img})` } : undefined}>
+                {!form.img ? <ImageIcon size={30} /> : null}
+              </div>
+              <div className="admin-pv-body">
+                <span className="admin-tile-kicker">{form.category || 'Category'}</span>
+                <div className="admin-pv-title">{form.title || <span className="admin-pv-placeholder">Project title</span>}</div>
+                {form.context ? <div className="admin-row-sub">{form.context}</div> : null}
+                <div className="admin-pv-text">{form.blurb || <span className="admin-pv-placeholder">Short summary appears here.</span>}</div>
+                {tech.length ? (
+                  <div className="admin-tags">
+                    {tech.map((t) => (
+                      <span key={t} className="admin-tag">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {highlights.length ? (
+                  <ul className="admin-pv-list">
+                    {highlights.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {form.stat ? (
+                  <div className="admin-pv-stat">
+                    <strong>{form.stat}</strong>
+                    <span>{form.stat_label}</span>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <SerpPreview
+              url={`umarshoaib.com › project › ${form.slug || 'slug'}`}
+              title={form.meta_title || form.title}
+              description={form.meta_description || form.blurb}
+            />
+          </>
+        }
+      >
+        <div className="admin-form-grid">
+          <AdminField label="Title" required>
+            <input
+              className="admin-input"
+              required
+              value={form.title}
+              onChange={(e) => patch({ title: e.target.value, ...(editing ? {} : { slug: slugify(e.target.value) }) })}
+              placeholder="Smartwatch detection system"
+            />
+          </AdminField>
+          <AdminField label="Slug" required hint={editing ? undefined : 'Generated from the title'}>
+            <input className="admin-input" required value={form.slug} onChange={(e) => patch({ slug: slugify(e.target.value) })} />
+          </AdminField>
+          <AdminField label="Category" required>
+            <input className="admin-input" required placeholder="AI · Computer Vision" value={form.category} onChange={(e) => patch({ category: e.target.value })} />
+          </AdminField>
+          <AdminField label="Context / company">
+            <input className="admin-input" placeholder="Aibitsoft · Backend + AI Engineer" value={form.context} onChange={(e) => patch({ context: e.target.value })} />
+          </AdminField>
+          <AdminField label="Blurb" required className="admin-col-span" aside={<AdminCounter value={form.blurb} max={220} ideal={120} />}>
+            <textarea className="admin-textarea" style={{ minHeight: 70 }} required rows={2} value={form.blurb} onChange={(e) => patch({ blurb: e.target.value })} />
+          </AdminField>
+          <AdminField label="Image URL" className="admin-col-span" hint="Paste a URL from the Media library, or a /images/... path">
+            <input className="admin-input" placeholder="https://… or /images/works/project.png" value={form.img} onChange={(e) => patch({ img: e.target.value })} />
+          </AdminField>
+          <AdminField label="Tech stack" className="admin-col-span" hint="Comma separated">
+            <input className="admin-input" placeholder="Python, YOLO, OpenCV" value={form.tech} onChange={(e) => patch({ tech: e.target.value })} />
+          </AdminField>
+          <AdminField label="Stat value">
+            <input className="admin-input" placeholder="94%" value={form.stat} onChange={(e) => patch({ stat: e.target.value })} />
+          </AdminField>
+          <AdminField label="Stat label">
+            <input className="admin-input" placeholder="accuracy" value={form.stat_label} onChange={(e) => patch({ stat_label: e.target.value })} />
+          </AdminField>
+          <AdminField label="Highlights" className="admin-col-span" hint="One bullet per line">
+            <textarea className="admin-textarea" style={{ minHeight: 90 }} value={form.highlights} onChange={(e) => patch({ highlights: e.target.value })} placeholder={'Detects smartwatches in real time\nRuns on Raspberry Pi'} />
+          </AdminField>
+          <AdminField label="The problem">
+            <textarea className="admin-textarea" style={{ minHeight: 80 }} value={form.problem} onChange={(e) => patch({ problem: e.target.value })} />
+          </AdminField>
+          <AdminField label="The solution">
+            <textarea className="admin-textarea" style={{ minHeight: 80 }} value={form.solution} onChange={(e) => patch({ solution: e.target.value })} />
+          </AdminField>
+          <AdminField label="Live URL">
+            <input className="admin-input" placeholder="https://…" value={form.live_url} onChange={(e) => patch({ live_url: e.target.value })} />
+          </AdminField>
+          <AdminField label="GitHub URL">
+            <input className="admin-input" placeholder="https://github.com/…" value={form.github_url} onChange={(e) => patch({ github_url: e.target.value })} />
+          </AdminField>
+        </div>
+
+        <div className="admin-form-divider">SEO</div>
+        <AdminField label="SEO title" aside={<AdminCounter value={form.meta_title} max={60} ideal={45} />} hint="Falls back to the project title">
+          <input className="admin-input" value={form.meta_title} onChange={(e) => patch({ meta_title: e.target.value })} placeholder="Optional meta title" />
+        </AdminField>
+        <AdminField label="SEO description" aside={<AdminCounter value={form.meta_description} max={160} ideal={120} />} hint="Falls back to the blurb">
+          <textarea className="admin-textarea" style={{ minHeight: 70 }} value={form.meta_description} onChange={(e) => patch({ meta_description: e.target.value })} placeholder="Optional meta description" />
+        </AdminField>
+        <AdminField label="OG image URL">
+          <input className="admin-input" value={form.og_image} onChange={(e) => patch({ og_image: e.target.value })} placeholder="Optional Open Graph image" />
+        </AdminField>
+
+        <div className="admin-form-divider">Visibility</div>
+        <div className="admin-stack">
+          <AdminSwitch checked={form.is_published} onChange={(v) => patch({ is_published: v })} label="Published on website" description="Drafts are only visible here" />
+          <AdminSwitch checked={form.is_featured} onChange={(v) => patch({ is_featured: v })} label="Featured project" description="Highlighted at the top of Selected Work" />
+        </div>
+      </AdminDrawer>
     </div>
   )
 }

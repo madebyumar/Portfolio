@@ -1,10 +1,25 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
+import { renderMarkdown } from '@/lib/markdown'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Plus, Pencil, Trash2, CheckCircle2, Circle, X } from 'lucide-react'
+import { ExternalLink, Eye, FileText, ImageIcon, PenLine, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AdminBadge, AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import {
+  AdminAlert,
+  AdminCounter,
+  AdminDrawer,
+  AdminSwitch,
+  AdminTabs,
+  AdminToolbar,
+  AdminViewToggle,
+  SerpPreview,
+  matchesQuery,
+  slugify,
+  useEditor,
+  useViewMode,
+} from '@/components/admin/kit'
 
 interface BlogPost {
   id: string
@@ -24,30 +39,49 @@ interface BlogPost {
   deleted_at?: string | null
 }
 
+type Filter = 'all' | 'published' | 'draft'
+
+const EMPTY_FORM = {
+  slug: '',
+  title: '',
+  category: '',
+  date: '',
+  read_time: '5 min read',
+  excerpt: '',
+  content: '',
+  tags: '',
+  cover_img: '',
+  is_published: true,
+  meta_title: '',
+  meta_description: '',
+  og_image: '',
+}
+
+type BlogForm = typeof EMPTY_FORM
+
+function writingStats(md: string) {
+  const text = md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*_`[\]()!-]/g, ' ')
+    .trim()
+  const words = text ? text.split(/\s+/).length : 0
+  const minutes = Math.max(1, Math.round(words / 220))
+  const headings = (md.match(/^#{1,3}\s/gm) || []).length
+  return { words, minutes, headings }
+}
+
 export default function AdminBlogsPage() {
   const [blogs, setBlogs] = useState<BlogPost[]>([])
   const [loading, setLoading] = useState(true)
-  const [editingBlog, setEditingBlog] = useState<BlogPost | null>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editing, setEditing] = useState<BlogPost | null>(null)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-
-  // Form states
-  const [formData, setFormData] = useState({
-    slug: '',
-    title: '',
-    category: '',
-    date: '',
-    read_time: '5 min read',
-    excerpt: '',
-    content: '',
-    tags: '',
-    cover_img: '',
-    is_published: true,
-    meta_title: '',
-    meta_description: '',
-    og_image: '',
-  })
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [view, setView] = useViewMode('blogs', 'list')
+  const [contentTab, setContentTab] = useState<'write' | 'preview'>('write')
+  const editor = useEditor<BlogForm>(EMPTY_FORM)
+  const { form, patch } = editor
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -59,59 +93,61 @@ export default function AdminBlogsPage() {
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
 
-    if (error) {
-      setErrorMsg(error.message)
-    } else {
-      setBlogs(data || [])
-    }
+    if (error) setErrorMsg(error.message)
+    else setBlogs(data || [])
     setLoading(false)
   }, [supabase])
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchBlogs() }, 0)
+    const timer = setTimeout(() => {
+      void fetchBlogs()
+    }, 0)
     return () => clearTimeout(timer)
   }, [fetchBlogs])
 
-  const openAddModal = () => {
-    setEditingBlog(null)
-    const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-    setFormData({
-      slug: '',
-      title: '',
+  const openAdd = () => {
+    setEditing(null)
+    setContentTab('write')
+    editor.start({
+      ...EMPTY_FORM,
       category: 'Software Engineering',
-      date: today,
-      read_time: '5 min read',
-      excerpt: '',
+      date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
       content: '# Title\n\nWrite your blog content here in markdown...',
       tags: 'Backend, Engineering',
-      cover_img: '',
-      is_published: true,
-      meta_title: '',
-      meta_description: '',
-      og_image: '',
     })
-    setIsModalOpen(true)
   }
 
-  const openEditModal = (blog: BlogPost) => {
-    setEditingBlog(blog)
-    setFormData({
-      slug: blog.slug,
-      title: blog.title,
-      category: blog.category,
-      date: blog.date,
-      read_time: blog.read_time,
-      excerpt: blog.excerpt,
-      content: blog.content,
-      tags: (blog.tags || []).join(', '),
-      cover_img: blog.cover_img || '',
-      is_published: blog.is_published,
-      meta_title: blog.meta_title || '',
-      meta_description: blog.meta_description || '',
-      og_image: blog.og_image || '',
+  const openEdit = (b: BlogPost) => {
+    setEditing(b)
+    setContentTab('write')
+    editor.start({
+      slug: b.slug,
+      title: b.title,
+      category: b.category,
+      date: b.date,
+      read_time: b.read_time,
+      excerpt: b.excerpt,
+      content: b.content,
+      tags: (b.tags || []).join(', '),
+      cover_img: b.cover_img || '',
+      is_published: b.is_published,
+      meta_title: b.meta_title || '',
+      meta_description: b.meta_description || '',
+      og_image: b.og_image || '',
     })
-    setIsModalOpen(true)
   }
+
+  // Opened from Overview quick actions / Ctrl+K with ?new=1.
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (loading || autoOpened.current) return
+    if (new URLSearchParams(window.location.search).get('new') !== '1') return
+    autoOpened.current = true
+    window.history.replaceState(null, '', window.location.pathname)
+    const timer = setTimeout(() => openAdd(), 0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -119,436 +155,327 @@ export default function AdminBlogsPage() {
     setErrorMsg(null)
 
     const payload = {
-      slug: formData.slug.trim(),
-      title: formData.title.trim(),
-      category: formData.category.trim(),
-      date: formData.date.trim(),
-      read_time: formData.read_time.trim(),
-      excerpt: formData.excerpt.trim(),
-      content: formData.content.trim(),
-      tags: formData.tags.split(',').map(s => s.trim()).filter(Boolean),
-      cover_img: formData.cover_img.trim() || null,
-      is_published: formData.is_published,
-      meta_title: formData.meta_title.trim() || null,
-      meta_description: formData.meta_description.trim() || null,
-      og_image: formData.og_image.trim() || null,
+      slug: form.slug.trim(),
+      title: form.title.trim(),
+      category: form.category.trim(),
+      date: form.date.trim(),
+      read_time: form.read_time.trim(),
+      excerpt: form.excerpt.trim(),
+      content: form.content.trim(),
+      tags: form.tags.split(',').map((s) => s.trim()).filter(Boolean),
+      cover_img: form.cover_img.trim() || null,
+      is_published: form.is_published,
+      meta_title: form.meta_title.trim() || null,
+      meta_description: form.meta_description.trim() || null,
+      og_image: form.og_image.trim() || null,
     }
 
-    if (editingBlog) {
-      const { error } = await supabase
-        .from('blogs')
-        .update(payload)
-        .eq('id', editingBlog.id)
-
-      if (error) {
-        setErrorMsg(error.message)
-        setSaving(false)
-        return
-      }
-    } else {
-      const { error } = await supabase
-        .from('blogs')
-        .insert([payload])
-
-      if (error) {
-        setErrorMsg(error.message)
-        setSaving(false)
-        return
-      }
-    }
+    const { error } = editing
+      ? await supabase.from('blogs').update(payload).eq('id', editing.id)
+      : await supabase.from('blogs').insert([payload])
 
     setSaving(false)
-    setIsModalOpen(false)
-    adminToast('Saved successfully')
-    fetchBlogs()
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    editor.close()
+    adminToast(editing ? 'Article updated' : 'Article created')
+    void fetchBlogs()
   }
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!(await adminConfirm(`Move "${title}" to trash?`))) return
+  const handleDelete = async (b: BlogPost) => {
+    if (!(await adminConfirm(`Move "${b.title}" to trash? It disappears from the blog.`, { confirmLabel: 'Move to trash' }))) return
     const { error } = await supabase
       .from('blogs')
       .update({ deleted_at: new Date().toISOString(), is_published: false })
-      .eq('id', id)
+      .eq('id', b.id)
     if (error) adminToast(error.message, 'err')
     else {
+      setBlogs((list) => list.filter((x) => x.id !== b.id))
       adminToast('Moved to trash')
-      fetchBlogs()
     }
   }
 
-  const togglePublished = async (blog: BlogPost) => {
-    const { error } = await supabase
-      .from('blogs')
-      .update({ is_published: !blog.is_published })
-      .eq('id', blog.id)
-
+  const togglePublished = async (b: BlogPost, value: boolean) => {
+    setBlogs((list) => list.map((x) => (x.id === b.id ? { ...x, is_published: value } : x)))
+    const { error } = await supabase.from('blogs').update({ is_published: value }).eq('id', b.id)
     if (error) {
       adminToast(error.message, 'err')
+      setBlogs((list) => list.map((x) => (x.id === b.id ? { ...x, is_published: !value } : x)))
     } else {
-      fetchBlogs()
+      adminToast(value ? `“${b.title}” is now live` : `“${b.title}” moved to drafts`)
     }
   }
 
-  // Opened from Overview quick actions / Ctrl+K with ?new=1.
-  const autoOpened = React.useRef(false)
-  useEffect(() => {
-    if (loading || autoOpened.current) return
-    if (new URLSearchParams(window.location.search).get('new') !== '1') return
-    autoOpened.current = true
-    window.history.replaceState(null, '', window.location.pathname)
-    const timer = setTimeout(() => openAddModal(), 0)
-    return () => clearTimeout(timer)
-  }, [loading])
+  const counts = useMemo(
+    () => ({
+      all: blogs.length,
+      published: blogs.filter((b) => b.is_published).length,
+      draft: blogs.filter((b) => !b.is_published).length,
+    }),
+    [blogs]
+  )
+
+  const visible = blogs.filter((b) => {
+    if (filter === 'published' && !b.is_published) return false
+    if (filter === 'draft' && b.is_published) return false
+    return matchesQuery(query, b.title, b.slug, b.category, b.excerpt, b.tags)
+  })
+
+  const stats = useMemo(() => writingStats(form.content), [form.content])
+  const previewHtml = useMemo(() => (contentTab === 'preview' ? renderMarkdown(form.content) : ''), [contentTab, form.content])
+  const tags = form.tags.split(',').map((s) => s.trim()).filter(Boolean)
 
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-        <div>
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-            Blog &amp; Technical Writing
-          </h1>
-          <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-            Publish and edit engineering articles shown on your /blog page.
-          </p>
-        </div>
-        <button
-          onClick={openAddModal}
-          style={{
-            background: '#d4ff3f',
-            color: '#0e0e0c',
-            border: 'none',
-            padding: '10px 18px',
-            borderRadius: '6px',
-            fontWeight: 700,
-            fontSize: '13.5px',
-            fontFamily: 'Syne, sans-serif',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <Plus size={16} />
-          <span>Write New Post</span>
-        </button>
-      </div>
+    <div>
+      <AdminPageHeader
+        title="Blog & Technical Writing"
+        description="Publish and edit engineering articles shown on your /blog page."
+        actions={
+          <AdminButton variant="primary" onClick={openAdd} data-hotkey="new" title="New article (N)">
+            <Plus size={15} /> Write new post
+          </AdminButton>
+        }
+      />
 
-      {errorMsg && (
-        <div style={{ background: 'rgba(255,80,80,0.1)', border: '1px solid rgba(255,80,80,0.3)', color: '#ff7b7b', padding: '12px 16px', borderRadius: '6px', marginBottom: '20px' }}>
+      {errorMsg ? (
+        <AdminAlert tone="err" onDismiss={() => setErrorMsg(null)}>
           {errorMsg}
-        </div>
-      )}
+        </AdminAlert>
+      ) : null}
 
-      {/* Blogs Table */}
+      <AdminToolbar
+        search={query}
+        onSearch={setQuery}
+        placeholder="Search title, tag, category…"
+        count={`${visible.length} of ${blogs.length}`}
+        right={<AdminViewToggle value={view} onChange={setView} />}
+      >
+        {(['all', 'published', 'draft'] as Filter[]).map((f) => (
+          <AdminChip key={f} active={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'All' : f === 'published' ? 'Published' : 'Drafts'}
+            <span className="admin-chip-count">{counts[f]}</span>
+          </AdminChip>
+        ))}
+      </AdminToolbar>
+
       {loading ? (
-        <AdminSkeleton />
+        <AdminSkeleton variant={view === 'grid' ? 'cards' : 'table'} rows={6} />
       ) : blogs.length === 0 ? (
-        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '48px', textAlign: 'center' }}>
-          <p style={{ margin: '0 0 16px 0', color: 'rgba(255,255,255,0.5)' }}>No blog posts found in database.</p>
-          <button onClick={openAddModal} style={{ background: '#d4ff3f', color: '#0e0e0c', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>
-            Write First Article
-          </button>
+        <AdminEmpty
+          icon={<FileText size={22} />}
+          action={
+            <AdminButton variant="primary" onClick={openAdd}>
+              <Plus size={14} /> Write your first article
+            </AdminButton>
+          }
+        >
+          No articles yet.
+        </AdminEmpty>
+      ) : visible.length === 0 ? (
+        <AdminEmpty icon={<FileText size={22} />} action={<AdminButton onClick={() => { setQuery(''); setFilter('all') }}>Clear filters</AdminButton>}>
+          Nothing matches these filters.
+        </AdminEmpty>
+      ) : view === 'grid' ? (
+        <div className="admin-tile-grid">
+          {visible.map((b) => (
+            <div key={b.id} className="admin-tile">
+              <div className="admin-tile-media" style={b.cover_img ? { backgroundImage: `url(${b.cover_img})` } : undefined}>
+                {!b.cover_img ? <ImageIcon size={26} /> : null}
+                <div className="admin-tile-badges">
+                  <AdminBadge tone={b.is_published ? 'ok' : 'default'}>{b.is_published ? 'Live' : 'Draft'}</AdminBadge>
+                  <AdminBadge>{b.read_time}</AdminBadge>
+                </div>
+              </div>
+              <div className="admin-tile-body">
+                <span className="admin-tile-kicker">
+                  {b.category} · {b.date}
+                </span>
+                <span className="admin-tile-title">{b.title}</span>
+                <span className="admin-tile-text">{b.excerpt}</span>
+              </div>
+              <div className="admin-tile-foot">
+                <AdminSwitch size="sm" checked={b.is_published} onChange={(v) => void togglePublished(b, v)} label={b.is_published ? 'Live' : 'Draft'} />
+                <div className="admin-row-actions">
+                  <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/blog/${b.slug}`} target="_blank" rel="noreferrer" title="View live">
+                    <ExternalLink size={13} />
+                  </a>
+                  <AdminButton className="admin-btn-sm" onClick={() => openEdit(b)}>
+                    <Pencil size={12} /> Edit
+                  </AdminButton>
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(b)} aria-label="Delete">
+                    <Trash2 size={13} />
+                  </AdminButton>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
-        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13.5px' }}>
-            <thead>
-              <tr style={{ background: '#161614', borderBottom: '1px solid rgba(255,255,255,0.08)', fontFamily: 'IBM Plex Mono, monospace', fontSize: '11px', color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase' }}>
-                <th style={{ padding: '14px 18px' }}>Date</th>
-                <th style={{ padding: '14px 18px' }}>Article Title</th>
-                <th style={{ padding: '14px 18px' }}>Category</th>
-                <th style={{ padding: '14px 18px' }}>Status</th>
-                <th style={{ padding: '14px 18px', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {blogs.map((blog) => (
-                <tr key={blog.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                  <td style={{ padding: '16px 18px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.45)', fontSize: '12px', width: '130px' }}>
-                    {blog.date}
-                  </td>
-                  <td style={{ padding: '16px 18px' }}>
-                    <div style={{ fontWeight: 700, fontSize: '14.5px', color: '#fff' }}>{blog.title}</div>
-                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace', marginTop: '2px' }}>
-                      /blog/{blog.slug} · {blog.read_time}
-                    </div>
-                  </td>
-                  <td style={{ padding: '16px 18px', color: '#d4ff3f', fontFamily: 'IBM Plex Mono, monospace', fontSize: '12px' }}>
-                    {blog.category}
-                  </td>
-                  <td style={{ padding: '16px 18px' }}>
-                    <button
-                      onClick={() => togglePublished(blog)}
-                      style={{
-                        background: blog.is_published ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                        color: blog.is_published ? '#4ade80' : 'rgba(255, 255, 255, 0.4)',
-                        border: 'none',
-                        padding: '4px 10px',
-                        borderRadius: '4px',
-                        fontSize: '11px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px'
-                      }}
-                    >
-                      {blog.is_published ? <CheckCircle2 size={12} /> : <Circle size={12} />}
-                      <span>{blog.is_published ? 'Published' : 'Draft'}</span>
-                    </button>
-                  </td>
-                  <td style={{ padding: '16px 18px', textAlign: 'right' }}>
-                    <button
-                      onClick={() => openEditModal(blog)}
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        color: '#fff',
-                        padding: '6px 12px',
-                        borderRadius: '4px',
-                        fontSize: '12px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        marginRight: '8px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <Pencil size={12} />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      onClick={() => handleDelete(blog.id, blog.title)}
-                      style={{
-                        background: 'transparent',
-                        border: '1px solid rgba(255, 80, 80, 0.25)',
-                        color: '#ff7b7b',
-                        padding: '6px 12px',
-                        borderRadius: '4px',
-                        fontSize: '12px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <Trash2 size={12} />
-                      <span>Delete</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="admin-list">
+          {visible.map((b) => (
+            <div key={b.id} className="admin-row">
+              <div className="admin-thumb" style={b.cover_img ? { backgroundImage: `url(${b.cover_img})` } : undefined}>
+                {!b.cover_img ? <FileText size={18} /> : null}
+              </div>
+              <div className="admin-row-main">
+                <div className="admin-row-title">{b.title}</div>
+                <div className="admin-row-sub">
+                  {b.date} · {b.category} · {b.read_time} · /blog/{b.slug}
+                </div>
+              </div>
+              <div className="admin-row-actions">
+                <AdminSwitch size="sm" checked={b.is_published} onChange={(v) => void togglePublished(b, v)} label={b.is_published ? 'Live' : 'Draft'} />
+                <a className="admin-btn admin-btn-sm admin-btn-icon" href={`/blog/${b.slug}`} target="_blank" rel="noreferrer" title="View live">
+                  <ExternalLink size={13} />
+                </a>
+                <AdminButton className="admin-btn-sm" onClick={() => openEdit(b)}>
+                  <Pencil size={12} /> Edit
+                </AdminButton>
+                <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(b)} aria-label="Delete">
+                  <Trash2 size={13} />
+                </AdminButton>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Editor Modal */}
-      {isModalOpen && (
-        <div className="admin-modal-overlay" style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 1000,
-          padding: '20px'
-        }}>
-          <div className="admin-modal" style={{
-            background: '#141412',
-            border: '1px solid rgba(255,255,255,0.12)',
-            borderRadius: '10px',
-            width: '100%',
-            maxWidth: '820px',
-            maxHeight: '92vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 24px 70px rgba(0,0,0,0.8)'
-          }}>
-            <div style={{ padding: '20px 26px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '20px', margin: 0 }}>
-                {editingBlog ? 'Edit Blog Post' : 'Write New Article'}
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                <X size={20} />
-              </button>
+      <AdminDrawer
+        open={editor.open}
+        title={editing ? 'Edit article' : 'New article'}
+        subtitle={editing ? `/blog/${editing.slug}` : 'Markdown supported'}
+        onClose={editor.close}
+        onSubmit={handleSave}
+        dirty={editor.dirty}
+        saving={saving}
+        submitLabel={editing ? 'Save changes' : 'Create article'}
+        size="xl"
+        previewLabel="Search & card preview"
+        preview={
+          <>
+            <div className="admin-pv-card">
+              <div className="admin-pv-media" style={form.cover_img ? { backgroundImage: `url(${form.cover_img})` } : undefined}>
+                {!form.cover_img ? <ImageIcon size={30} /> : null}
+              </div>
+              <div className="admin-pv-body">
+                <span className="admin-tile-kicker">
+                  {form.category || 'Category'} · {form.read_time}
+                </span>
+                <div className="admin-pv-title">{form.title || <span className="admin-pv-placeholder">Article title</span>}</div>
+                <div className="admin-pv-text">{form.excerpt || <span className="admin-pv-placeholder">The excerpt shows on the blog list.</span>}</div>
+                {tags.length ? (
+                  <div className="admin-tags">
+                    {tags.map((t) => (
+                      <span key={t} className="admin-tag">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             </div>
+            <SerpPreview
+              url={`umarshoaib.com › blog › ${form.slug || 'slug'}`}
+              title={form.meta_title || form.title}
+              description={form.meta_description || form.excerpt}
+            />
+          </>
+        }
+      >
+        <div className="admin-form-grid">
+          <AdminField label="Article title" required className="admin-col-span">
+            <input
+              className="admin-input"
+              required
+              value={form.title}
+              onChange={(e) => patch({ title: e.target.value, ...(editing ? {} : { slug: slugify(e.target.value) }) })}
+              placeholder="Laravel vs REST API: when to use what"
+            />
+          </AdminField>
+          <AdminField label="Slug" required>
+            <input className="admin-input" required value={form.slug} onChange={(e) => patch({ slug: slugify(e.target.value) })} />
+          </AdminField>
+          <AdminField label="Category" required>
+            <input className="admin-input" required placeholder="Laravel · AI" value={form.category} onChange={(e) => patch({ category: e.target.value })} />
+          </AdminField>
+          <AdminField label="Date" required>
+            <input className="admin-input" required value={form.date} onChange={(e) => patch({ date: e.target.value })} />
+          </AdminField>
+          <AdminField
+            label="Read time"
+            aside={
+              <button type="button" className="admin-link-btn admin-counter" onClick={() => patch({ read_time: `${stats.minutes} min read` })}>
+                use {stats.minutes} min
+              </button>
+            }
+          >
+            <input className="admin-input" value={form.read_time} onChange={(e) => patch({ read_time: e.target.value })} />
+          </AdminField>
+          <AdminField label="Excerpt" required className="admin-col-span" aside={<AdminCounter value={form.excerpt} max={200} ideal={110} />}>
+            <textarea className="admin-textarea" style={{ minHeight: 70 }} required value={form.excerpt} onChange={(e) => patch({ excerpt: e.target.value })} />
+          </AdminField>
+          <AdminField label="Tags" hint="Comma separated">
+            <input className="admin-input" placeholder="Laravel, REST API, Architecture" value={form.tags} onChange={(e) => patch({ tags: e.target.value })} />
+          </AdminField>
+          <AdminField label="Cover image URL">
+            <input className="admin-input" placeholder="https://… or /images/blog/article.svg" value={form.cover_img} onChange={(e) => patch({ cover_img: e.target.value })} />
+          </AdminField>
+        </div>
 
-            <form onSubmit={handleSave} style={{ overflowY: 'auto', padding: '24px 26px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>ARTICLE TITLE *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => {
-                      const title = e.target.value
-                      setFormData({
-                        ...formData,
-                        title,
-                        slug: editingBlog ? formData.slug : title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-                      })
-                    }}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SLUG *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.slug}
-                    onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 120px', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>CATEGORY *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Laravel · AI"
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>DATE *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.date}
-                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>READ TIME</label>
-                  <input
-                    type="text"
-                    value={formData.read_time}
-                    onChange={(e) => setFormData({ ...formData, read_time: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>EXCERPT (SHORT PREVIEW) *</label>
-                <textarea
-                  required
-                  rows={2}
-                  value={formData.excerpt}
-                  onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>TAGS (COMMA SEPARATED)</label>
-                  <input
-                    type="text"
-                    placeholder="Laravel, REST API, Architecture"
-                    value={formData.tags}
-                    onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>COVER IMAGE URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://... or /images/blog/article.svg"
-                    value={formData.cover_img}
-                    onChange={(e) => setFormData({ ...formData, cover_img: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>MARKDOWN CONTENT *</label>
-                <textarea
-                  required
-                  rows={12}
-                  value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '12px', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '13px', lineHeight: 1.6 }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO TITLE</label>
-                  <input
-                    type="text"
-                    value={formData.meta_title}
-                    onChange={(e) => setFormData({ ...formData, meta_title: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>OG IMAGE URL</label>
-                  <input
-                    type="text"
-                    value={formData.og_image}
-                    onChange={(e) => setFormData({ ...formData, og_image: e.target.value })}
-                    style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                  />
-                </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.6)', marginBottom: '6px' }}>SEO DESCRIPTION</label>
-                <textarea
-                  rows={2}
-                  value={formData.meta_description}
-                  onChange={(e) => setFormData({ ...formData, meta_description: e.target.value })}
-                  style={{ width: '100%', boxSizing: 'border-box', background: '#0a0a08', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', padding: '10px 12px', borderRadius: '6px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                  <input
-                    type="checkbox"
-                    checked={formData.is_published}
-                    onChange={(e) => setFormData({ ...formData, is_published: e.target.checked })}
-                  />
-                  <span>Publish Article Live</span>
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', padding: '10px 18px', borderRadius: '6px', cursor: 'pointer' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ background: '#d4ff3f', color: '#0e0e0c', border: 'none', padding: '10px 22px', borderRadius: '6px', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer' }}
-                >
-                  {saving ? 'Saving...' : 'Save Article'}
-                </button>
-              </div>
-            </form>
+        <div className="admin-field">
+          <div className="admin-field-head">
+            <label>
+              Content<span className="admin-field-req"> *</span>
+            </label>
+          </div>
+          <AdminTabs
+            tabs={[
+              { id: 'write', label: 'Write', icon: <PenLine size={13} /> },
+              { id: 'preview', label: 'Preview', icon: <Eye size={13} /> },
+            ]}
+            value={contentTab}
+            onChange={setContentTab}
+          />
+          {contentTab === 'write' ? (
+            <textarea
+              className="admin-textarea admin-textarea-code"
+              required
+              value={form.content}
+              onChange={(e) => patch({ content: e.target.value })}
+              spellCheck
+            />
+          ) : (
+            <div className="admin-md admin-tab-panel" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+          )}
+          <div className="admin-writing-stats">
+            <span>
+              <strong>{stats.words.toLocaleString()}</strong> words
+            </span>
+            <span>
+              <strong>{stats.minutes}</strong> min read
+            </span>
+            <span>
+              <strong>{stats.headings}</strong> headings
+            </span>
           </div>
         </div>
-      )}
+
+        <div className="admin-form-divider">SEO</div>
+        <AdminField label="SEO title" aside={<AdminCounter value={form.meta_title} max={60} ideal={45} />} hint="Falls back to the article title">
+          <input className="admin-input" value={form.meta_title} onChange={(e) => patch({ meta_title: e.target.value })} />
+        </AdminField>
+        <AdminField label="SEO description" aside={<AdminCounter value={form.meta_description} max={160} ideal={120} />} hint="Falls back to the excerpt">
+          <textarea className="admin-textarea" style={{ minHeight: 70 }} value={form.meta_description} onChange={(e) => patch({ meta_description: e.target.value })} />
+        </AdminField>
+        <AdminField label="OG image URL">
+          <input className="admin-input" value={form.og_image} onChange={(e) => patch({ og_image: e.target.value })} />
+        </AdminField>
+
+        <div className="admin-form-divider">Visibility</div>
+        <AdminSwitch checked={form.is_published} onChange={(v) => patch({ is_published: v })} label="Publish article live" description="Drafts stay hidden from /blog" />
+      </AdminDrawer>
     </div>
   )
 }

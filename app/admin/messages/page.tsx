@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Mail, MailOpen, Trash2, ExternalLink, Inbox } from 'lucide-react'
+import { Archive, Copy, ExternalLink, Inbox, Mail, MailOpen, RefreshCw, Trash2 } from 'lucide-react'
+import { AdminBadge, AdminButton, AdminChip, AdminEmpty, AdminPageHeader, AdminSkeleton, RelativeTime } from '@/components/admin/ui'
+import { AdminAvatar, AdminToolbar, matchesQuery } from '@/components/admin/kit'
 
 interface ContactMessage {
   id: string
@@ -18,298 +19,346 @@ interface ContactMessage {
   created_at: string
 }
 
+type Status = 'new' | 'read' | 'replied' | 'archived'
+type Filter = 'inbox' | 'unread' | 'replied' | 'archived' | 'all'
+
+const STATUSES: Status[] = ['new', 'read', 'replied', 'archived']
+const STATUS_TONE: Record<Status, 'ok' | 'default' | 'warn' | 'danger'> = { new: 'ok', read: 'default', replied: 'ok', archived: 'default' }
+
+const statusOf = (m: ContactMessage): Status => {
+  const s = m.status as Status | undefined
+  return s && STATUSES.includes(s) ? s : m.is_read ? 'read' : 'new'
+}
+
+function replyTemplates(m: ContactMessage) {
+  const first = m.name.split(/\s+/)[0] || 'there'
+  const topic = m.subject ? `“${m.subject}”` : 'your project'
+  return [
+    {
+      id: 'call',
+      label: "Thanks, let's talk",
+      hint: 'Propose a quick call',
+      body: `Hi ${first},\n\nThanks for reaching out about ${topic}. It sounds like a great fit and I'd love to learn more.\n\nAre you free for a quick 20-minute call this week? Share a couple of times that work for you and I'll send an invite.\n\nBest,\nUmar`,
+    },
+    {
+      id: 'details',
+      label: 'Ask for details',
+      hint: 'Scope, timeline, budget',
+      body: `Hi ${first},\n\nThanks for your message about ${topic}. To give you an accurate plan and estimate, could you share a bit more about:\n\n• The main goal and must-have features\n• Your timeline\n• Your budget range\n• Any existing code, designs or references\n\nBest,\nUmar`,
+    },
+    {
+      id: 'quote',
+      label: 'Send a quote',
+      hint: 'Follow up with pricing',
+      body: `Hi ${first},\n\nThanks again for the details on ${topic}. Based on what you shared, here's how I'd approach it:\n\n1. \n2. \n3. \n\nEstimated timeline: \nEstimated cost: \n\nHappy to adjust the scope to fit your needs. Let me know what you think!\n\nBest,\nUmar`,
+    },
+    {
+      id: 'decline',
+      label: 'Politely decline',
+      hint: 'Not a fit right now',
+      body: `Hi ${first},\n\nThank you for thinking of me for ${topic}. Unfortunately I'm not able to take this on right now, but I really appreciate you reaching out and wish you the best with it.\n\nBest,\nUmar`,
+    },
+  ]
+}
+
+const mailto = (m: ContactMessage, body = '') =>
+  `mailto:${m.email}?subject=${encodeURIComponent(m.subject ? `Re: ${m.subject}` : 'Re: Your inquiry')}${body ? `&body=${encodeURIComponent(body)}` : ''}`
+
 export default function AdminMessagesPage() {
   const [messages, setMessages] = useState<ContactMessage[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(null)
-  const [filter, setFilter] = useState<'all' | 'unread'>('all')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<Filter>('inbox')
+  const [query, setQuery] = useState('')
 
   const supabase = useMemo(() => createClient(), [])
 
-  const fetchMessages = useCallback(async () => {
-    setLoading(true)
-    const { data, error } = await supabase
-      .from('contact_messages')
-      .select('*')
-      .order('created_at', { ascending: false })
-
-    if (!error && data) {
-      setMessages(data)
-    }
-    setLoading(false)
-  }, [supabase])
+  const fetchMessages = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoading(true)
+      const { data, error } = await supabase.from('contact_messages').select('*').order('created_at', { ascending: false })
+      if (!error && data) setMessages(data)
+      setLoading(false)
+    },
+    [supabase]
+  )
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchMessages() }, 0)
-    return () => clearTimeout(timer)
+    const timer = setTimeout(() => {
+      void fetchMessages()
+    }, 0)
+    const onNew = () => void fetchMessages(true)
+    window.addEventListener('admin:inquiry', onNew)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('admin:inquiry', onNew)
+    }
   }, [fetchMessages])
 
-  const markReadStatus = async (msg: ContactMessage, is_read: boolean) => {
-    const status = is_read ? (msg.status === 'new' || !msg.status ? 'read' : msg.status) : 'new'
-    const { error } = await supabase
-      .from('contact_messages')
-      .update({ is_read, status })
-      .eq('id', msg.id)
+  const notifyChanged = () => window.dispatchEvent(new Event('admin:inquiries-changed'))
 
-    if (!error) {
-      setMessages(messages.map(m => m.id === msg.id ? { ...m, is_read, status } : m))
-      if (selectedMessage?.id === msg.id) {
-        setSelectedMessage({ ...selectedMessage, is_read, status })
+  const setStatus = useCallback(
+    async (msg: ContactMessage, status: Status, toast = true) => {
+      const is_read = status !== 'new'
+      setMessages((list) => list.map((m) => (m.id === msg.id ? { ...m, status, is_read } : m)))
+      const { error } = await supabase.from('contact_messages').update({ status, is_read }).eq('id', msg.id)
+      if (error) {
+        adminToast(error.message, 'err')
+        setMessages((list) => list.map((m) => (m.id === msg.id ? msg : m)))
+        return
+      }
+      notifyChanged()
+      if (toast) adminToast(status === 'archived' ? 'Archived' : status === 'new' ? 'Marked as unread' : `Marked as ${status}`)
+    },
+    [supabase]
+  )
+
+  const handleDelete = async (msg: ContactMessage) => {
+    if (!(await adminConfirm(`Delete the inquiry from ${msg.name}? This can't be undone.`))) return
+    const { error } = await supabase.from('contact_messages').delete().eq('id', msg.id)
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    setMessages((list) => list.filter((m) => m.id !== msg.id))
+    if (selectedId === msg.id) setSelectedId(null)
+    notifyChanged()
+    adminToast('Inquiry deleted')
+  }
+
+  const open = useCallback(
+    (msg: ContactMessage) => {
+      setSelectedId(msg.id)
+      if (statusOf(msg) === 'new') void setStatus(msg, 'read', false)
+    },
+    [setStatus]
+  )
+
+  const counts = useMemo(() => {
+    const c = { inbox: 0, unread: 0, replied: 0, archived: 0, all: messages.length }
+    for (const m of messages) {
+      const s = statusOf(m)
+      if (s !== 'archived') c.inbox++
+      if (s === 'new') c.unread++
+      if (s === 'replied') c.replied++
+      if (s === 'archived') c.archived++
+    }
+    return c
+  }, [messages])
+
+  const visible = useMemo(
+    () =>
+      messages.filter((m) => {
+        const s = statusOf(m)
+        if (filter === 'inbox' && s === 'archived') return false
+        if (filter === 'unread' && s !== 'new') return false
+        if (filter === 'replied' && s !== 'replied') return false
+        if (filter === 'archived' && s !== 'archived') return false
+        return matchesQuery(query, m.name, m.email, m.subject, m.message)
+      }),
+    [messages, filter, query]
+  )
+
+  const selected = messages.find((m) => m.id === selectedId) || null
+
+  // Keyboard: J/K or ↓/↑ to move, E to archive, R to reply, U to mark unread.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return
+      if (document.querySelector('.admin-dialog-overlay, .admin-palette-overlay')) return
+      const idx = visible.findIndex((m) => m.id === selectedId)
+      const key = e.key.toLowerCase()
+      if (key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        const next = visible[Math.min(visible.length - 1, idx + 1)]
+        if (next) open(next)
+      } else if (key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const prev = visible[Math.max(0, idx - 1)]
+        if (prev) open(prev)
+      } else if (key === 'e' && selected) {
+        void setStatus(selected, 'archived')
+      } else if (key === 'u' && selected) {
+        void setStatus(selected, 'new')
+      } else if (key === 'r' && selected) {
+        window.location.href = mailto(selected)
       }
     }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [visible, selectedId, selected, open, setStatus])
+
+  useEffect(() => {
+    document.querySelector('.admin-inbox-item.is-active')?.scrollIntoView({ block: 'nearest' })
+  }, [selectedId])
+
+  const copyEmail = async (email: string) => {
+    await navigator.clipboard.writeText(email)
+    adminToast('Email copied')
   }
 
-  const setStatus = async (msg: ContactMessage, status: 'new' | 'read' | 'replied' | 'archived') => {
-    const is_read = status !== 'new'
-    const { error } = await supabase.from('contact_messages').update({ status, is_read }).eq('id', msg.id)
-    if (!error) {
-      const next = { ...msg, status, is_read }
-      setMessages(messages.map((m) => (m.id === msg.id ? next : m)))
-      if (selectedMessage?.id === msg.id) setSelectedMessage(next)
-    }
+  const applyTemplate = (msg: ContactMessage, body: string) => {
+    window.location.assign(mailto(msg, body))
+    if (statusOf(msg) !== 'replied') void setStatus(msg, 'replied', false)
+    adminToast('Opening your email app… marked as replied')
   }
-
-  const handleDelete = async (id: string) => {
-    if (!(await adminConfirm('Are you sure you want to delete this inquiry?'))) return
-    const { error } = await supabase.from('contact_messages').delete().eq('id', id)
-    if (!error) {
-      setMessages(messages.filter(m => m.id !== id))
-      adminToast('Inquiry deleted')
-      if (selectedMessage?.id === id) {
-        setSelectedMessage(null)
-      }
-    }
-  }
-
-  const openMessage = (msg: ContactMessage) => {
-    setSelectedMessage(msg)
-    if (!msg.is_read) {
-      markReadStatus(msg, true)
-    }
-  }
-
-  const displayedMessages = filter === 'unread' ? messages.filter(m => !m.is_read) : messages
 
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '1100px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-        <div>
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-            Client Inquiries &amp; Messages
-          </h1>
-          <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-            Real-time messages submitted by visitors and prospective clients.
-          </p>
-        </div>
+    <div>
+      <AdminPageHeader
+        title="Client Inquiries"
+        description="Messages from your contact form. New ones appear here automatically."
+        actions={
+          <AdminButton onClick={() => void fetchMessages()}>
+            <RefreshCw size={14} /> Refresh
+          </AdminButton>
+        }
+      />
 
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            onClick={() => setFilter('all')}
-            style={{
-              background: filter === 'all' ? '#d4ff3f' : 'transparent',
-              color: filter === 'all' ? '#0e0e0c' : '#fff',
-              border: '1px solid rgba(255,255,255,0.12)',
-              padding: '6px 14px',
-              borderRadius: '4px',
-              fontSize: '12px',
-              fontFamily: 'IBM Plex Mono, monospace',
-              cursor: 'pointer'
-            }}
-          >
-            All ({messages.length})
-          </button>
-          <button
-            onClick={() => setFilter('unread')}
-            style={{
-              background: filter === 'unread' ? '#d4ff3f' : 'transparent',
-              color: filter === 'unread' ? '#0e0e0c' : '#fff',
-              border: '1px solid rgba(255,255,255,0.12)',
-              padding: '6px 14px',
-              borderRadius: '4px',
-              fontSize: '12px',
-              fontFamily: 'IBM Plex Mono, monospace',
-              cursor: 'pointer'
-            }}
-          >
-            Unread ({messages.filter(m => !m.is_read).length})
-          </button>
-        </div>
-      </div>
+      <AdminToolbar search={query} onSearch={setQuery} placeholder="Search name, email, message…" count={`${visible.length} shown`}>
+        {(
+          [
+            ['inbox', 'Inbox'],
+            ['unread', 'Unread'],
+            ['replied', 'Replied'],
+            ['archived', 'Archived'],
+            ['all', 'All'],
+          ] as Array<[Filter, string]>
+        ).map(([f, label]) => (
+          <AdminChip key={f} active={filter === f} onClick={() => setFilter(f)}>
+            {label}
+            <span className="admin-chip-count">{counts[f]}</span>
+          </AdminChip>
+        ))}
+      </AdminToolbar>
 
       {loading ? (
-        <AdminSkeleton />
-      ) : displayedMessages.length === 0 ? (
-        <div style={{ background: '#121210', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '60px 20px', textAlign: 'center' }}>
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px', color: 'rgba(255,255,255,0.3)' }}>
-            <Inbox size={36} />
-          </div>
-          <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255,255,255,0.4)' }}>
-            {filter === 'unread' ? 'No unread messages.' : 'Your inbox is empty. Inbound messages from the website will appear here.'}
-          </p>
-        </div>
+        <AdminSkeleton rows={5} />
+      ) : visible.length === 0 ? (
+        <AdminEmpty icon={<Inbox size={22} />}>
+          {messages.length === 0
+            ? 'Your inbox is empty. Messages from the contact form will appear here in real time.'
+            : filter === 'unread'
+              ? 'All caught up, no unread messages.'
+              : 'Nothing matches these filters.'}
+        </AdminEmpty>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: selectedMessage ? '1fr 1.2fr' : '1fr', gap: '20px' }}>
-          {/* Messages List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {displayedMessages.map((msg) => {
-              const isSelected = selectedMessage?.id === msg.id
+        <div className="admin-inbox">
+          <div className="admin-inbox-list" role="listbox" aria-label="Inquiries">
+            {visible.map((m, i) => {
+              const s = statusOf(m)
               return (
-                <div
-                  key={msg.id}
-                  onClick={() => openMessage(msg)}
-                  style={{
-                    background: isSelected ? '#1c1c18' : '#121210',
-                    border: `1px solid ${isSelected ? '#d4ff3f' : 'rgba(255,255,255,0.08)'}`,
-                    borderRadius: '8px',
-                    padding: '16px 20px',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s, background 0.15s'
-                  }}
+                <button
+                  key={m.id}
+                  type="button"
+                  role="option"
+                  aria-selected={m.id === selectedId}
+                  className={['admin-inbox-item', s === 'new' ? 'is-unread' : '', m.id === selectedId ? 'is-active' : ''].join(' ')}
+                  style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
+                  onClick={() => open(m)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      {msg.is_read ? (
-                        <MailOpen size={14} color="rgba(255,255,255,0.35)" />
-                      ) : (
-                        <Mail size={14} color="#d4ff3f" />
-                      )}
-                      <strong style={{ fontSize: '14.5px', color: '#fff' }}>{msg.name}</strong>
-                    </div>
-                    <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-                      {new Date(msg.created_at).toLocaleDateString()}
+                  <div className="admin-inbox-top">
+                    <span className="admin-inbox-name">{m.name}</span>
+                    <span className="admin-inbox-time">
+                      <RelativeTime iso={m.created_at} />
                     </span>
                   </div>
-                  <div style={{ fontSize: '12px', color: '#d4ff3f', fontFamily: 'IBM Plex Mono, monospace', marginBottom: '6px' }}>
-                    {msg.email}
+                  {m.subject ? <div className="admin-inbox-subject">{m.subject}</div> : null}
+                  <div className="admin-inbox-snippet">{m.message}</div>
+                  <div className="admin-inbox-meta">
+                    <AdminBadge tone={STATUS_TONE[s]}>{s}</AdminBadge>
                   </div>
-                  <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.7)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {msg.subject ? `${msg.subject} — ` : ''}{msg.message}
-                  </div>
-                </div>
+                </button>
               )
             })}
           </div>
 
-          {/* Message Detail View */}
-          {selectedMessage && (
-            <div style={{ background: '#141412', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', padding: '28px', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '16px' }}>
-                <div>
-                  <h2 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '22px', margin: '0 0 6px 0' }}>
-                    {selectedMessage.name}
-                  </h2>
-                  <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '12px', color: '#d4ff3f' }}>
-                    {selectedMessage.email}
-                  </div>
-                  <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '11px', color: 'rgba(255,255,255,0.4)', marginTop: '4px' }}>
-                    Received on {new Date(selectedMessage.created_at).toLocaleString()}
-                  </div>
+          {selected ? (
+            <div className="admin-inbox-detail" key={selected.id}>
+              <div className="admin-inbox-detail-head">
+                <AdminAvatar name={selected.name} />
+                <div className="admin-row-main">
+                  <h2>{selected.name}</h2>
+                  <button type="button" className="admin-inbox-email admin-link-btn" style={{ textDecoration: 'none' }} onClick={() => void copyEmail(selected.email)} title="Copy email">
+                    {selected.email} <Copy size={11} />
+                  </button>
+                  <div className="admin-row-sub">Received {new Date(selected.created_at).toLocaleString()}</div>
                 </div>
-
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {(['new', 'read', 'replied', 'archived'] as const).map((status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      onClick={() => void setStatus(selectedMessage, status)}
-                      style={{
-                        background: (selectedMessage.status || (selectedMessage.is_read ? 'read' : 'new')) === status ? '#d4ff3f' : 'transparent',
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        color: (selectedMessage.status || (selectedMessage.is_read ? 'read' : 'new')) === status ? '#0e0e0c' : '#fff',
-                        padding: '6px 12px',
-                        borderRadius: '4px',
-                        fontSize: '11.5px',
-                        fontFamily: 'IBM Plex Mono, monospace',
-                        cursor: 'pointer',
-                        textTransform: 'capitalize',
-                      }}
-                    >
-                      {status}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => markReadStatus(selectedMessage, !selectedMessage.is_read)}
-                    style={{
-                      background: 'transparent',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      color: '#fff',
-                      padding: '6px 12px',
-                      borderRadius: '4px',
-                      fontSize: '11.5px',
-                      fontFamily: 'IBM Plex Mono, monospace',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
+                <div className="admin-row-actions">
+                  <AdminButton
+                    className="admin-btn-sm admin-btn-icon"
+                    onClick={() => void setStatus(selected, statusOf(selected) === 'new' ? 'read' : 'new')}
+                    title={statusOf(selected) === 'new' ? 'Mark read' : 'Mark unread (U)'}
+                    aria-label="Toggle read"
                   >
-                    {selectedMessage.is_read ? <Mail size={12} /> : <MailOpen size={12} />}
-                    <span>{selectedMessage.is_read ? 'Mark Unread' : 'Mark Read'}</span>
-                  </button>
-                  <button
-                    onClick={() => handleDelete(selectedMessage.id)}
-                    style={{
-                      background: 'transparent',
-                      border: '1px solid rgba(255,80,80,0.3)',
-                      color: '#ff7b7b',
-                      padding: '6px 12px',
-                      borderRadius: '4px',
-                      fontSize: '11.5px',
-                      fontFamily: 'IBM Plex Mono, monospace',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <Trash2 size={12} />
-                    <span>Delete</span>
-                  </button>
+                    {statusOf(selected) === 'new' ? <MailOpen size={13} /> : <Mail size={13} />}
+                  </AdminButton>
+                  <AdminButton className="admin-btn-sm admin-btn-icon" onClick={() => void setStatus(selected, 'archived')} title="Archive (E)" aria-label="Archive">
+                    <Archive size={13} />
+                  </AdminButton>
+                  <AdminButton className="admin-btn-sm admin-btn-icon" variant="danger" onClick={() => void handleDelete(selected)} title="Delete" aria-label="Delete">
+                    <Trash2 size={13} />
+                  </AdminButton>
                 </div>
               </div>
 
-              {selectedMessage.subject && (
-                <div style={{ marginBottom: '16px' }}>
-                  <span style={{ fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.4)', display: 'block', textTransform: 'uppercase' }}>
-                    Subject
-                  </span>
-                  <div style={{ fontSize: '15px', fontWeight: 600, color: '#fff', marginTop: '4px' }}>
-                    {selectedMessage.subject}
-                  </div>
-                </div>
-              )}
+              <span className="admin-label">Status</span>
+              <div className="admin-filters" style={{ marginBottom: 16 }}>
+                {STATUSES.map((s) => (
+                  <AdminChip key={s} active={statusOf(selected) === s} onClick={() => void setStatus(selected, s)}>
+                    <span style={{ textTransform: 'capitalize' }}>{s}</span>
+                  </AdminChip>
+                ))}
+              </div>
 
-              <div style={{ flex: 1, marginBottom: '24px' }}>
-                <span style={{ fontSize: '11px', fontFamily: 'IBM Plex Mono, monospace', color: 'rgba(255,255,255,0.4)', display: 'block', textTransform: 'uppercase', marginBottom: '8px' }}>
-                  Message Content
+              {selected.subject ? (
+                <>
+                  <span className="admin-label">Subject</span>
+                  <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 14 }}>{selected.subject}</div>
+                </>
+              ) : null}
+
+              <span className="admin-label">Message</span>
+              <div className="admin-inbox-body">{selected.message}</div>
+
+              <span className="admin-label">Quick reply</span>
+              <div className="admin-templates">
+                {replyTemplates(selected).map((t) => (
+                  <button key={t.id} type="button" className="admin-template" onClick={() => applyTemplate(selected, t.body)}>
+                    {t.label}
+                    <small>{t.hint}</small>
+                  </button>
+                ))}
+              </div>
+
+              <a className="admin-btn admin-btn-primary" href={mailto(selected)} onClick={() => statusOf(selected) !== 'replied' && void setStatus(selected, 'replied', false)}>
+                Reply via email <ExternalLink size={13} />
+              </a>
+
+              <div className="admin-kbd-hint">
+                <span>
+                  <kbd>J</kbd>/<kbd>K</kbd> next / previous
                 </span>
-                <div style={{ fontSize: '14.5px', lineHeight: 1.7, color: 'rgba(255,255,255,0.85)', background: '#0e0e0c', padding: '18px', borderRadius: '6px', whiteSpace: 'pre-wrap' }}>
-                  {selectedMessage.message}
-                </div>
+                <span>
+                  <kbd>R</kbd> reply
+                </span>
+                <span>
+                  <kbd>E</kbd> archive
+                </span>
+                <span>
+                  <kbd>U</kbd> unread
+                </span>
               </div>
-
-              <div>
-                <a
-                  href={`mailto:${selectedMessage.email}?subject=${encodeURIComponent(selectedMessage.subject ? `Re: ${selectedMessage.subject}` : 'Re: Inquiring about your software engineering services')}`}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    background: '#d4ff3f',
-                    color: '#0e0e0c',
-                    padding: '10px 20px',
-                    borderRadius: '6px',
-                    textDecoration: 'none',
-                    fontWeight: 700,
-                    fontSize: '13px',
-                    fontFamily: 'Syne, sans-serif'
-                  }}
-                >
-                  <span>Reply via Email</span>
-                  <ExternalLink size={13} />
-                </a>
-              </div>
+            </div>
+          ) : (
+            <div className="admin-inbox-detail">
+              <AdminEmpty icon={<MailOpen size={22} />}>
+                Select a message to read it.
+                <br />
+                Tip: press <kbd>J</kbd> to open the first one.
+              </AdminEmpty>
             </div>
           )}
         </div>

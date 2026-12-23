@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import { Users } from 'lucide-react'
-import { AdminButton, AdminCard, AdminField, AdminPageHeader, AdminBadge, AdminSkeleton } from '@/components/admin/ui'
+import { Eye, PenLine, Crown, UserPlus, Users } from 'lucide-react'
+import { AdminBadge, AdminButton, AdminCard, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
+import { AdminAvatar } from '@/components/admin/kit'
 
 interface AdminUser {
   id: string
@@ -13,18 +14,23 @@ interface AdminUser {
   created_at: string
 }
 
+const ROLES: Array<{ id: AdminUser['role']; icon: React.ReactNode; text: string }> = [
+  { id: 'owner', icon: <Crown size={14} />, text: 'Everything, including users and settings' },
+  { id: 'editor', icon: <PenLine size={14} />, text: 'Projects, blogs and other content' },
+  { id: 'viewer', icon: <Eye size={14} />, text: 'Read-only access to the panel' },
+]
+
 export default function AdminUsersPage() {
   const supabase = useMemo(() => createClient(), [])
   const [rows, setRows] = useState<AdminUser[]>([])
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<AdminUser['role']>('editor')
   const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     const { data, error } = await supabase.from('admin_users').select('*').order('created_at', { ascending: true })
-    if (error) setMessage(error.message)
+    if (error) adminToast(error.message, 'err')
     setRows((data as AdminUser[]) || [])
     setLoading(false)
   }, [supabase])
@@ -34,63 +40,81 @@ export default function AdminUsersPage() {
     return () => clearTimeout(t)
   }, [load])
 
-  const addUser = async () => {
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+
+  const addUser = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     const trimmed = email.trim().toLowerCase()
-    if (!trimmed) return
+    if (!validEmail || saving) return
+    setSaving(true)
+    const exists = rows.some((r) => r.email === trimmed)
     const { error } = await supabase.from('admin_users').upsert({ email: trimmed, role, updated_at: new Date().toISOString() }, { onConflict: 'email' })
-    if (error) setMessage(error.message)
-    else {
-      setEmail('')
-      setMessage('Saved')
-      await load()
+    setSaving(false)
+    if (error) {
+      adminToast(error.message, 'err')
+      return
     }
+    setEmail('')
+    adminToast(exists ? `Updated ${trimmed} to ${role}` : `Added ${trimmed} as ${role}`)
+    await load()
   }
 
-  const removeUser = async (id: string) => {
-    if (!(await adminConfirm('Remove this admin user?'))) return
-    await supabase.from('admin_users').delete().eq('id', id)
-    await load()
-    adminToast('Deleted')
+  const removeUser = async (row: AdminUser) => {
+    if (!(await adminConfirm(`Remove ${row.email}? They will lose access to the admin panel.`, { danger: true, confirmLabel: 'Remove' }))) return
+    const { error } = await supabase.from('admin_users').delete().eq('id', row.id)
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    setRows((list) => list.filter((r) => r.id !== row.id))
+    adminToast('Access removed')
   }
 
   return (
     <div>
-      <AdminPageHeader
-        title="Users & roles"
-        description="Owner can manage everything. Editor manages content. Viewer is read-only."
-      />
+      <AdminPageHeader title="Users & roles" description="Invite people to help manage the site and choose what they can do." />
 
-      <AdminCard title="Add admin" icon={<Users size={15} />}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr auto', gap: 10 }}>
-          <AdminField label="Email">
-            <input className="admin-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@domain.com" />
-          </AdminField>
-          <AdminField label="Role">
-            <select className="admin-select" value={role} onChange={(e) => setRole(e.target.value as AdminUser['role'])}>
-              <option value="owner">Owner</option>
-              <option value="editor">Editor</option>
-              <option value="viewer">Viewer</option>
-            </select>
-          </AdminField>
-          <div style={{ alignSelf: 'end' }}>
-            <AdminButton variant="primary" onClick={() => void addUser()}>
-              Save
-            </AdminButton>
-          </div>
+      <AdminCard title="Add or update an admin" icon={<UserPlus size={15} />}>
+        <div className="admin-role-grid" role="radiogroup" aria-label="Role">
+          {ROLES.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              role="radio"
+              aria-checked={role === r.id}
+              className={['admin-role-card', role === r.id ? 'is-active' : ''].join(' ')}
+              onClick={() => setRole(r.id)}
+            >
+              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {r.icon} {r.id}
+              </strong>
+              <span>{r.text}</span>
+            </button>
+          ))}
         </div>
-        {message ? <p style={{ margin: '10px 0 0', fontFamily: 'IBM Plex Mono, monospace', fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>{message}</p> : null}
+        <form onSubmit={(e) => void addUser(e)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 10, alignItems: 'end' }}>
+          <AdminField label="Email" hint="If the email already exists, its role is updated.">
+            <input className="admin-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@domain.com" />
+          </AdminField>
+          <AdminButton type="submit" variant="primary" disabled={!validEmail || saving} style={{ marginBottom: 22 }}>
+            {saving ? <span className="admin-spinner" aria-hidden="true" /> : <UserPlus size={14} />}
+            Add as {role}
+          </AdminButton>
+        </form>
       </AdminCard>
 
       <div style={{ height: 16 }} />
 
       {loading ? (
         <AdminSkeleton />
+      ) : rows.length === 0 ? (
+        <AdminEmpty icon={<Users size={22} />}>No admin users yet.</AdminEmpty>
       ) : (
         <div className="admin-table-wrap">
-          <table className="admin-table">
+          <table className="admin-table is-responsive">
             <thead>
               <tr>
-                <th>Email</th>
+                <th>User</th>
                 <th>Role</th>
                 <th>Added</th>
                 <th />
@@ -99,13 +123,18 @@ export default function AdminUsersPage() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>{row.email}</td>
-                  <td>
-                    <AdminBadge tone={row.role === 'owner' ? 'ok' : 'default'}>{row.role}</AdminBadge>
+                  <td data-label="User">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                      <AdminAvatar name={row.email} initials={row.email.slice(0, 2).toUpperCase()} />
+                      {row.email}
+                    </span>
                   </td>
-                  <td>{new Date(row.created_at).toLocaleDateString()}</td>
-                  <td>
-                    <AdminButton variant="danger" onClick={() => void removeUser(row.id)}>
+                  <td data-label="Role">
+                    <AdminBadge tone={row.role === 'owner' ? 'ok' : row.role === 'editor' ? 'warn' : 'default'}>{row.role}</AdminBadge>
+                  </td>
+                  <td data-label="Added">{new Date(row.created_at).toLocaleDateString()}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <AdminButton variant="danger" className="admin-btn-sm" onClick={() => void removeUser(row)}>
                       Remove
                     </AdminButton>
                   </td>

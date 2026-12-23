@@ -1,26 +1,12 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { AdminSkeleton } from '@/components/admin/ui'
+import { AdminButton, AdminEmpty, AdminField, AdminPageHeader, AdminSection, AdminSkeleton, RelativeTime } from '@/components/admin/ui'
+import { AdminCounter, AdminSaveBar, AdminSwitch, AdminTabs } from '@/components/admin/kit'
 import { adminConfirm, adminToast } from '@/components/admin/feedback'
-import {
-  asChatbotSettings,
-  DEFAULT_CHATBOT_SETTINGS,
-  type ChatProvider,
-  type ChatbotSettings,
-} from '@/lib/chatbot/types'
-import {
-  Bot,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  MessagesSquare,
-  Trash2,
-  Power,
-  KeyRound,
-  RefreshCw,
-} from 'lucide-react'
+import { asChatbotSettings, DEFAULT_CHATBOT_SETTINGS, type ChatProvider, type ChatbotSettings } from '@/lib/chatbot/types'
+import { Bot, KeyRound, MessageSquareText, MessagesSquare, Plus, Power, RefreshCw, Route, Save, Trash2, X } from 'lucide-react'
 
 interface ConversationRow {
   id: string
@@ -75,180 +61,157 @@ function newEditableKey(labelPrefix: string): EditableApiKey {
   }
 }
 
+function mapMaskedKeys(
+  list: Array<{ id: string; label: string; keyMasked: string; enabled: boolean; hasKey: boolean }> | undefined,
+  fallbackLabel: string
+): EditableApiKey[] {
+  if (!list || list.length === 0) return []
+  return list.map((item, index) => ({
+    id: item.id,
+    label: item.label || `${fallbackLabel} ${index + 1}`,
+    keyInput: '',
+    keyMasked: item.keyMasked,
+    hasKey: item.hasKey,
+    enabled: item.enabled,
+  }))
+}
+
+const keysSignature = (rows: EditableApiKey[]) => JSON.stringify(rows.map((r) => [r.id, r.label, r.enabled, r.keyInput]))
+
 export default function AdminChatbotPage() {
+  const supabase = useMemo(() => createClient(), [])
   const [tab, setTab] = useState<Tab>('settings')
   const [settings, setSettings] = useState<ChatbotSettings>({ ...DEFAULT_CHATBOT_SETTINGS })
+  const [snapshot, setSnapshot] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [savingKeys, setSavingKeys] = useState(false)
-  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null)
   const [geminiKeys, setGeminiKeys] = useState<EditableApiKey[]>([])
   const [groqKeys, setGroqKeys] = useState<EditableApiKey[]>([])
+  const [keysSnapshot, setKeysSnapshot] = useState('')
 
-  const [conversations, setConversations] = useState<ConversationRow[]>([])
+  const [conversations, setConversations] = useState<ConversationRow[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [messages, setMessages] = useState<MessageRow[]>([])
-  const [loadingChats, setLoadingChats] = useState(false)
-
-  const supabase = useMemo(() => createClient(), [])
-
-  const mapMaskedKeys = (
-    list: Array<{ id: string; label: string; keyMasked: string; enabled: boolean; hasKey: boolean }> | undefined,
-    fallbackLabel: string
-  ): EditableApiKey[] => {
-    if (!list || list.length === 0) return []
-    return list.map((item, index) => ({
-      id: item.id,
-      label: item.label || `${fallbackLabel} ${index + 1}`,
-      keyInput: '',
-      keyMasked: item.keyMasked,
-      hasKey: item.hasKey,
-      enabled: item.enabled,
-    }))
-  }
+  const [loadingThread, setLoadingThread] = useState(false)
+  const threadRef = useRef<HTMLDivElement>(null)
 
   const loadSettings = useCallback(async () => {
-    setLoading(true)
     const [{ data }, statusRes, keysRes] = await Promise.all([
       supabase.from('site_settings').select('value').eq('key', 'chatbot').single(),
       fetch('/api/admin/chatbot/status').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch('/api/admin/chatbot/keys').then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
-
-    if (data?.value) setSettings(asChatbotSettings(data.value))
+    const next = data?.value ? asChatbotSettings(data.value) : { ...DEFAULT_CHATBOT_SETTINGS }
+    setSettings(next)
+    setSnapshot(JSON.stringify(next))
     if (statusRes) setKeyStatus(statusRes as KeyStatus)
     if (keysRes?.keys) {
-      setGeminiKeys(mapMaskedKeys(keysRes.keys.gemini, 'Gemini'))
-      setGroqKeys(mapMaskedKeys(keysRes.keys.groq, 'Groq'))
+      const g = mapMaskedKeys(keysRes.keys.gemini, 'Gemini')
+      const q = mapMaskedKeys(keysRes.keys.groq, 'Groq')
+      setGeminiKeys(g)
+      setGroqKeys(q)
+      setKeysSnapshot(keysSignature([...g, ...q]))
     }
     setLoading(false)
   }, [supabase])
 
   const loadConversations = useCallback(async () => {
-    setLoadingChats(true)
     const { data, error } = await supabase
       .from('chat_conversations')
       .select('id, session_id, visitor_ip, message_count, last_provider, created_at, updated_at')
       .order('updated_at', { ascending: false })
       .limit(100)
-
-    if (!error && data) setConversations(data as ConversationRow[])
-    setLoadingChats(false)
+    if (error) adminToast(error.message, 'err')
+    setConversations((data as ConversationRow[]) || [])
   }, [supabase])
 
   useEffect(() => {
-    void loadSettings()
+    const t = setTimeout(() => void loadSettings(), 0)
+    return () => clearTimeout(t)
   }, [loadSettings])
 
   useEffect(() => {
-    if (tab === 'conversations') void loadConversations()
+    if (tab !== 'conversations') return
+    const t = setTimeout(() => void loadConversations(), 0)
+    return () => clearTimeout(t)
   }, [tab, loadConversations])
+
+  useEffect(() => {
+    threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight })
+  }, [messages])
 
   const openConversation = async (id: string) => {
     setSelectedId(id)
+    setLoadingThread(true)
     const { data } = await supabase
       .from('chat_messages')
       .select('id, role, content, provider, created_at')
       .eq('conversation_id', id)
       .order('created_at', { ascending: true })
-
     setMessages((data as MessageRow[]) || [])
+    setLoadingThread(false)
   }
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    setMessage(null)
+  const dirty = !loading && JSON.stringify(settings) !== snapshot
+  const keysDirty = !loading && keysSignature([...geminiKeys, ...groqKeys]) !== keysSnapshot
 
+  const patch = (p: Partial<ChatbotSettings>) => setSettings((s) => ({ ...s, ...p }))
+
+  const handleSave = async () => {
+    if (saving) return
+    setSaving(true)
     const cleaned: ChatbotSettings = {
       ...settings,
-      suggestedQuestions: settings.suggestedQuestions
-        .map((q) => q.trim())
-        .filter(Boolean)
-        .slice(0, 6),
+      suggestedQuestions: settings.suggestedQuestions.map((q) => q.trim()).filter(Boolean).slice(0, 6),
     }
-
-    const { error } = await supabase.from('site_settings').upsert(
-      {
-        key: 'chatbot',
-        value: cleaned,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'key' }
-    )
-
-    if (error) {
-      setMessage({ text: error.message, type: 'error' })
-    } else {
-      setSettings(cleaned)
-      setMessage({ text: 'Chatbot settings saved.', type: 'success' })
-    }
+    const { error } = await supabase
+      .from('site_settings')
+      .upsert({ key: 'chatbot', value: cleaned, updated_at: new Date().toISOString() }, { onConflict: 'key' })
     setSaving(false)
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    setSettings(cleaned)
+    setSnapshot(JSON.stringify(cleaned))
+    adminToast('Chatbot settings saved')
   }
 
   const handleDeleteConversation = async (id: string) => {
-    if (!(await adminConfirm('Delete this conversation and all messages?'))) return
+    if (!(await adminConfirm('Delete this conversation and all its messages?', { danger: true, confirmLabel: 'Delete' }))) return
     const { error } = await supabase.from('chat_conversations').delete().eq('id', id)
-    if (!error) {
-      setConversations((prev) => prev.filter((c) => c.id !== id))
-      adminToast('Conversation deleted')
-      if (selectedId === id) {
-        setSelectedId(null)
-        setMessages([])
-      }
+    if (error) {
+      adminToast(error.message, 'err')
+      return
+    }
+    setConversations((prev) => (prev || []).filter((c) => c.id !== id))
+    adminToast('Conversation deleted')
+    if (selectedId === id) {
+      setSelectedId(null)
+      setMessages([])
     }
   }
 
-  const updateSuggested = (index: number, value: string) => {
-    const next = [...settings.suggestedQuestions]
-    next[index] = value
-    setSettings({ ...settings, suggestedQuestions: next })
-  }
-
-  const addSuggested = () => {
-    if (settings.suggestedQuestions.length >= 6) return
-    setSettings({ ...settings, suggestedQuestions: [...settings.suggestedQuestions, ''] })
-  }
-
-  const removeSuggested = (index: number) => {
-    setSettings({
-      ...settings,
-      suggestedQuestions: settings.suggestedQuestions.filter((_, i) => i !== index),
+  const updateSuggested = (index: number, value: string) =>
+    setSettings((s) => {
+      const next = [...s.suggestedQuestions]
+      next[index] = value
+      return { ...s, suggestedQuestions: next }
     })
-  }
 
-  const setProvider = (primaryProvider: ChatProvider) => {
-    setSettings({ ...settings, primaryProvider })
-  }
-
-  const updateKeyRow = (
-    provider: 'gemini' | 'groq',
-    id: string,
-    patch: Partial<EditableApiKey>
-  ) => {
-    const setter = provider === 'gemini' ? setGeminiKeys : setGroqKeys
-    setter((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)))
-  }
-
-  const removeKeyRow = (provider: 'gemini' | 'groq', id: string) => {
-    const setter = provider === 'gemini' ? setGeminiKeys : setGroqKeys
-    setter((prev) => prev.filter((row) => row.id !== id))
-  }
-
+  const keySetter = (provider: 'gemini' | 'groq') => (provider === 'gemini' ? setGeminiKeys : setGroqKeys)
+  const updateKeyRow = (provider: 'gemini' | 'groq', id: string, p: Partial<EditableApiKey>) =>
+    keySetter(provider)((prev) => prev.map((row) => (row.id === id ? { ...row, ...p } : row)))
+  const removeKeyRow = (provider: 'gemini' | 'groq', id: string) => keySetter(provider)((prev) => prev.filter((row) => row.id !== id))
   const addKeyRow = (provider: 'gemini' | 'groq') => {
-    const setter = provider === 'gemini' ? setGeminiKeys : setGroqKeys
     const label = provider === 'gemini' ? 'Gemini' : 'Groq'
-    setter((prev) => {
-      if (prev.length >= 20) return prev
-      return [...prev, newEditableKey(`${label} ${prev.length + 1}`)]
-    })
+    keySetter(provider)((prev) => (prev.length >= 20 ? prev : [...prev, newEditableKey(`${label} ${prev.length + 1}`)]))
   }
 
   const handleSaveKeys = async () => {
     setSavingKeys(true)
-    setMessage(null)
-
     const serialize = (rows: EditableApiKey[]) =>
       rows.map((row) => ({
         id: row.isNew ? undefined : row.id,
@@ -257,458 +220,338 @@ export default function AdminChatbotPage() {
         key: row.keyInput.trim() || undefined,
         clear: row.isNew ? true : undefined,
       }))
-
     try {
       const res = await fetch('/api/admin/chatbot/keys', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          gemini: serialize(geminiKeys),
-          groq: serialize(groqKeys),
-        }),
+        body: JSON.stringify({ gemini: serialize(geminiKeys), groq: serialize(groqKeys) }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setMessage({ text: data.error || 'Unable to save API keys', type: 'error' })
+        adminToast(data.error || 'Unable to save API keys', 'err')
       } else {
-        setGeminiKeys(mapMaskedKeys(data.keys?.gemini, 'Gemini'))
-        setGroqKeys(mapMaskedKeys(data.keys?.groq, 'Groq'))
+        const g = mapMaskedKeys(data.keys?.gemini, 'Gemini')
+        const q = mapMaskedKeys(data.keys?.groq, 'Groq')
+        setGeminiKeys(g)
+        setGroqKeys(q)
+        setKeysSnapshot(keysSignature([...g, ...q]))
         const statusRes = await fetch('/api/admin/chatbot/status').then((r) => (r.ok ? r.json() : null))
         if (statusRes) setKeyStatus(statusRes as KeyStatus)
-        setMessage({
-          text: 'API keys saved. Chatbot will rotate through them automatically on failures.',
-          type: 'success',
-        })
+        adminToast('API keys saved. The chatbot rotates through them on failures.')
       }
     } catch {
-      setMessage({ text: 'Unable to save API keys', type: 'error' })
+      adminToast('Unable to save API keys', 'err')
     }
     setSavingKeys(false)
   }
 
+  const selected = conversations?.find((c) => c.id === selectedId) || null
+
   return (
-    <div suppressHydrationWarning style={{ maxWidth: '980px', margin: '0 auto' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: '28px', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-          Chatbot
-        </h1>
-        <p style={{ margin: 0, fontFamily: 'IBM Plex Mono, monospace', fontSize: '13px', color: 'rgba(255, 255, 255, 0.5)' }}>
-          Control the public assistant, providers, prompts, and review conversations.
-        </p>
-      </div>
+    <div style={{ maxWidth: 1040, margin: '0 auto' }}>
+      <AdminPageHeader
+        title="Chatbot"
+        description="Control the public assistant, its providers and prompt, and review conversations."
+        actions={
+          !loading ? (
+            <span className={['admin-badge', settings.enabled ? 'admin-badge-ok' : 'admin-badge-danger'].join(' ')}>
+              {settings.enabled ? <span className="admin-live-dot" /> : null}
+              {settings.enabled ? 'Live on site' : 'Hidden'}
+            </span>
+          ) : null
+        }
+      />
 
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-        {(
-          [
-            { id: 'settings' as const, label: 'Settings', icon: Bot },
-            { id: 'conversations' as const, label: 'Conversations', icon: MessagesSquare },
-          ] as const
-        ).map((item) => {
-          const active = tab === item.id
-          const Icon = item.icon
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              style={{
-                background: active ? '#d4ff3f' : 'transparent',
-                color: active ? '#0e0e0c' : 'rgba(255,255,255,0.7)',
-                border: active ? 'none' : '1px solid rgba(255,255,255,0.12)',
-                padding: '8px 14px',
-                borderRadius: '6px',
-                fontFamily: 'IBM Plex Mono, monospace',
-                fontSize: '12px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontWeight: active ? 700 : 400,
-              }}
-            >
-              <Icon size={14} />
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
+      <AdminTabs<Tab>
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'settings', label: 'Settings', icon: <Bot size={14} /> },
+          {
+            id: 'conversations',
+            label: 'Conversations',
+            icon: <MessagesSquare size={14} />,
+            badge: conversations ? <span className="admin-chip-count">{conversations.length}</span> : undefined,
+          },
+        ]}
+      />
 
-      {message && (
-        <div
-          style={{
-            background: message.type === 'success' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(255, 80, 80, 0.12)',
-            border: `1px solid ${message.type === 'success' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(255, 80, 80, 0.3)'}`,
-            color: message.type === 'success' ? '#4ade80' : '#ff7b7b',
-            padding: '12px 16px',
-            borderRadius: '6px',
-            fontSize: '13.5px',
-            marginBottom: '20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          {message.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span>{message.text}</span>
-        </div>
-      )}
-
-      {tab === 'settings' && (
-        loading ? (
-          <AdminSkeleton variant="form" rows={5} />
-        ) : (
-          <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <section style={cardStyle}>
-              <div style={sectionHead}>
-                <Power size={16} color="#d4ff3f" />
-                <h2 style={sectionTitle}>Availability</h2>
-              </div>
-              <label style={toggleRow}>
-                <input
-                  type="checkbox"
+      <div className="admin-tab-panel" key={tab}>
+        {tab === 'settings' ? (
+          loading ? (
+            <AdminSkeleton variant="form" rows={5} />
+          ) : (
+            <div className="admin-stack">
+              <AdminSection title="Availability" icon={<Power size={15} />}>
+                <AdminSwitch
                   checked={settings.enabled}
-                  onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })}
+                  onChange={(v) => patch({ enabled: v })}
+                  label="Show the chatbot widget on the public site"
+                  description="Turn this off to hide the chat bubble for all visitors."
                 />
-                <span>Show chatbot widget on the public site</span>
-              </label>
-            </section>
+              </AdminSection>
 
-            <section style={cardStyle}>
-              <div style={sectionHead}>
-                <KeyRound size={16} color="#d4ff3f" />
-                <h2 style={sectionTitle}>API keys (multi-key fallback)</h2>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-                <StatusPill
-                  label="Gemini"
-                  ok={Boolean(keyStatus?.geminiConfigured)}
-                  hint={`${keyStatus?.geminiCount ?? 0} active · admin ${keyStatus?.geminiAdminCount ?? 0} · env ${keyStatus?.geminiEnvCount ?? 0}`}
-                />
-                <StatusPill
-                  label="Groq"
-                  ok={Boolean(keyStatus?.groqConfigured)}
-                  hint={`${keyStatus?.groqCount ?? 0} active · admin ${keyStatus?.groqAdminCount ?? 0} · env ${keyStatus?.groqEnvCount ?? 0}`}
-                />
-              </div>
-              <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: 'rgba(255,255,255,0.45)', fontFamily: 'IBM Plex Mono, monospace', lineHeight: 1.5 }}>
-                Add up to 20 Groq and 20 Gemini keys here. The primary provider is tried first: each key in order, and on Groq each live model in turn
-                if one is rate-limited or retired. Then the other provider is tried. Every attempt is time-boxed so visitors never wait forever.
-                Keys are encrypted at rest. Leave a key field blank to keep the existing secret.
-                Google AI Studio keys are supported in both formats: legacy AIza… and new AQ.… authorization keys.
-                If an AQ. key is rejected by Google (invalid / not provisioned), create a fresh key in AI Studio or add a free Groq key from console.groq.com as backup.
-              </p>
+              <AdminSection
+                title="API keys"
+                icon={<KeyRound size={15} />}
+                description="Up to 20 keys per provider. Keys are encrypted at rest; leave a key field blank to keep the saved secret."
+                actions={
+                  <AdminButton variant={keysDirty ? 'primary' : undefined} onClick={() => void handleSaveKeys()} disabled={savingKeys}>
+                    {savingKeys ? <span className="admin-spinner" aria-hidden="true" /> : <Save size={13} />}
+                    {savingKeys ? 'Saving keys…' : 'Save API keys'}
+                  </AdminButton>
+                }
+              >
+                <div className="admin-form-grid" style={{ marginBottom: 16 }}>
+                  <StatusPill
+                    label="Gemini"
+                    ok={Boolean(keyStatus?.geminiConfigured)}
+                    hint={`${keyStatus?.geminiCount ?? 0} active · admin ${keyStatus?.geminiAdminCount ?? 0} · env ${keyStatus?.geminiEnvCount ?? 0}`}
+                  />
+                  <StatusPill
+                    label="Groq"
+                    ok={Boolean(keyStatus?.groqConfigured)}
+                    hint={`${keyStatus?.groqCount ?? 0} active · admin ${keyStatus?.groqAdminCount ?? 0} · env ${keyStatus?.groqEnvCount ?? 0}`}
+                  />
+                </div>
+                <p className="admin-field-hint" style={{ margin: '0 0 16px', lineHeight: 1.6 }}>
+                  The primary provider is tried first: each key in order, and on Groq each live model in turn if one is rate-limited or retired. Then
+                  the other provider is tried. Every attempt is time-boxed. Google AI Studio keys work in both the legacy AIza… and the new AQ.… format.
+                </p>
+                <div className="admin-form-grid">
+                  <KeyListEditor
+                    title="Gemini keys"
+                    rows={geminiKeys}
+                    onChange={(id, p) => updateKeyRow('gemini', id, p)}
+                    onRemove={(id) => removeKeyRow('gemini', id)}
+                    onAdd={() => addKeyRow('gemini')}
+                    placeholder="AIza… or AQ.…"
+                  />
+                  <KeyListEditor
+                    title="Groq keys"
+                    rows={groqKeys}
+                    onChange={(id, p) => updateKeyRow('groq', id, p)}
+                    onRemove={(id) => removeKeyRow('groq', id)}
+                    onAdd={() => addKeyRow('groq')}
+                    placeholder="gsk_…"
+                  />
+                </div>
+              </AdminSection>
 
-              <KeyListEditor
-                title="Gemini API keys"
-                rows={geminiKeys}
-                onChange={(id, patch) => updateKeyRow('gemini', id, patch)}
-                onRemove={(id) => removeKeyRow('gemini', id)}
-                onAdd={() => addKeyRow('gemini')}
-                placeholder="AIza… or AQ.…"
-              />
-              <div style={{ height: '16px' }} />
-              <KeyListEditor
-                title="Groq API keys"
-                rows={groqKeys}
-                onChange={(id, patch) => updateKeyRow('groq', id, patch)}
-                onRemove={(id) => removeKeyRow('groq', id)}
-                onAdd={() => addKeyRow('groq')}
-                placeholder="gsk_..."
-              />
+              <AdminSection title="Provider routing" icon={<Route size={15} />}>
+                <div className="admin-form-grid">
+                  <AdminField label="Primary provider">
+                    <select className="admin-select" value={settings.primaryProvider} onChange={(e) => patch({ primaryProvider: e.target.value as ChatProvider })}>
+                      <option value="groq">Groq (recommended, fastest)</option>
+                      <option value="gemini">Gemini</option>
+                    </select>
+                  </AdminField>
+                  <AdminField label="Provider fallback">
+                    <AdminSwitch
+                      size="sm"
+                      checked={settings.fallbackEnabled}
+                      onChange={(v) => patch({ fallbackEnabled: v })}
+                      label="Switch provider after all its keys fail"
+                    />
+                  </AdminField>
+                  <AdminField label="Gemini model">
+                    <input
+                      className="admin-input"
+                      value={settings.geminiModel}
+                      onChange={(e) => patch({ geminiModel: e.target.value })}
+                      placeholder="gemini-3.6-flash"
+                      list="gemini-model-options"
+                    />
+                    <datalist id="gemini-model-options">
+                      <option value="gemini-3.6-flash" />
+                      <option value="gemini-2.5-flash" />
+                    </datalist>
+                  </AdminField>
+                  <AdminField label="Groq model" hint="Any id from console.groq.com/docs/models. Other live models are tried if it fails.">
+                    <input
+                      className="admin-input"
+                      value={settings.groqModel}
+                      onChange={(e) => patch({ groqModel: e.target.value })}
+                      placeholder="openai/gpt-oss-120b"
+                      list="groq-model-options"
+                    />
+                    <datalist id="groq-model-options">
+                      <option value="openai/gpt-oss-120b">Smartest (default)</option>
+                      <option value="qwen/qwen3.8-27b">Fastest</option>
+                      <option value="openai/gpt-oss-20b">Light</option>
+                    </datalist>
+                  </AdminField>
+                  <AdminField label="Max history messages" hint="4 to 24">
+                    <input
+                      type="number"
+                      className="admin-input"
+                      min={4}
+                      max={24}
+                      value={settings.maxHistoryMessages}
+                      onChange={(e) => patch({ maxHistoryMessages: Number(e.target.value) || 12 })}
+                    />
+                  </AdminField>
+                  <AdminField label="Rate limit per minute per IP" hint="3 to 60">
+                    <input
+                      type="number"
+                      className="admin-input"
+                      min={3}
+                      max={60}
+                      value={settings.rateLimitPerMinute}
+                      onChange={(e) => patch({ rateLimitPerMinute: Number(e.target.value) || 10 })}
+                    />
+                  </AdminField>
+                </div>
+              </AdminSection>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
-                <button type="button" onClick={() => void handleSaveKeys()} disabled={savingKeys} style={primaryBtn}>
-                  <Save size={16} />
-                  <span>{savingKeys ? 'Saving keys…' : 'Save API keys'}</span>
+              <AdminSection title="Widget copy" icon={<MessageSquareText size={15} />} description="What visitors see when they open the chat.">
+                <div className="admin-form-grid">
+                  <AdminField label="Widget title">
+                    <input className="admin-input" value={settings.widgetTitle} onChange={(e) => patch({ widgetTitle: e.target.value })} />
+                  </AdminField>
+                  <AdminField label="Input placeholder">
+                    <input className="admin-input" value={settings.placeholder} onChange={(e) => patch({ placeholder: e.target.value })} />
+                  </AdminField>
+                  <AdminField label="Welcome message" className="admin-col-span">
+                    <textarea className="admin-textarea" rows={3} value={settings.welcomeMessage} onChange={(e) => patch({ welcomeMessage: e.target.value })} />
+                  </AdminField>
+                  <AdminField label="Suggested questions" className="admin-col-span" aside={<span className="admin-counter">{settings.suggestedQuestions.length} / 6</span>}>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {settings.suggestedQuestions.map((q, idx) => (
+                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
+                          <input className="admin-input" value={q} onChange={(e) => updateSuggested(idx, e.target.value)} placeholder="e.g. What services do you offer?" />
+                          <AdminButton
+                            className="admin-btn-icon"
+                            aria-label="Remove suggestion"
+                            onClick={() => patch({ suggestedQuestions: settings.suggestedQuestions.filter((_, i) => i !== idx) })}
+                          >
+                            <X size={14} />
+                          </AdminButton>
+                        </div>
+                      ))}
+                      {settings.suggestedQuestions.length < 6 ? (
+                        <AdminButton variant="ghost" onClick={() => patch({ suggestedQuestions: [...settings.suggestedQuestions, ''] })} style={{ justifySelf: 'start' }}>
+                          <Plus size={13} /> Add suggestion
+                        </AdminButton>
+                      ) : null}
+                    </div>
+                  </AdminField>
+                </div>
+              </AdminSection>
+
+              <AdminSection
+                title="System prompt"
+                icon={<Bot size={15} />}
+                description="Live portfolio data (profile, projects, skills, services, experience) is appended automatically to every reply."
+              >
+                <AdminField label="Instructions" aside={<AdminCounter value={settings.systemPrompt} max={6000} />}>
+                  <textarea
+                    className="admin-textarea admin-textarea-code"
+                    rows={10}
+                    value={settings.systemPrompt}
+                    onChange={(e) => patch({ systemPrompt: e.target.value })}
+                  />
+                </AdminField>
+              </AdminSection>
+            </div>
+          )
+        ) : (
+          <div className="admin-chat-layout">
+            <div className="admin-card" style={{ padding: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span className="admin-label">Recent chats</span>
+                <button type="button" className="admin-icon-btn" aria-label="Refresh" onClick={() => void loadConversations()}>
+                  <RefreshCw size={13} />
                 </button>
               </div>
-            </section>
-
-            <section style={cardStyle}>
-              <div style={sectionHead}>
-                <Bot size={16} color="#d4ff3f" />
-                <h2 style={sectionTitle}>Provider routing</h2>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                <div>
-                  <label style={labelStyle}>PRIMARY PROVIDER</label>
-                  <select
-                    value={settings.primaryProvider}
-                    onChange={(e) => setProvider(e.target.value as ChatProvider)}
-                    style={inputStyle}
-                  >
-                    <option value="groq">Groq (recommended, fastest)</option>
-                    <option value="gemini">Gemini</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={labelStyle}>PROVIDER FALLBACK</label>
-                  <label style={{ ...toggleRow, marginTop: '10px' }}>
-                    <input
-                      type="checkbox"
-                      checked={settings.fallbackEnabled}
-                      onChange={(e) => setSettings({ ...settings, fallbackEnabled: e.target.checked })}
-                    />
-                    <span>Switch provider after all its keys fail</span>
-                  </label>
-                </div>
-                <div>
-                  <label style={labelStyle}>GEMINI MODEL</label>
-                  <input
-                    value={settings.geminiModel}
-                    onChange={(e) => setSettings({ ...settings, geminiModel: e.target.value })}
-                    style={inputStyle}
-                    placeholder="gemini-3.6-flash"
-                    list="gemini-model-options"
-                  />
-                  <datalist id="gemini-model-options">
-                    <option value="gemini-3.6-flash" />
-                    <option value="gemini-2.5-flash" />
-                  </datalist>
-                </div>
-                <div>
-                  <label style={labelStyle}>GROQ MODEL</label>
-                  <input
-                    value={settings.groqModel}
-                    onChange={(e) => setSettings({ ...settings, groqModel: e.target.value })}
-                    style={inputStyle}
-                    placeholder="openai/gpt-oss-120b"
-                    list="groq-model-options"
-                  />
-                  <datalist id="groq-model-options">
-                    <option value="openai/gpt-oss-120b">Smartest (default)</option>
-                    <option value="qwen/qwen3.8-27b">Fastest</option>
-                    <option value="openai/gpt-oss-20b">Light</option>
-                  </datalist>
-                  <p style={{ margin: '6px 0 0', fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'IBM Plex Mono, monospace' }}>
-                    Any model id from console.groq.com/docs/models works. If it fails, the other live models are tried automatically.
-                  </p>
-                </div>
-                <div>
-                  <label style={labelStyle}>MAX HISTORY MESSAGES</label>
-                  <input
-                    type="number"
-                    min={4}
-                    max={24}
-                    value={settings.maxHistoryMessages}
-                    onChange={(e) =>
-                      setSettings({ ...settings, maxHistoryMessages: Number(e.target.value) || 12 })
-                    }
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle}>RATE LIMIT / MINUTE / IP</label>
-                  <input
-                    type="number"
-                    min={3}
-                    max={60}
-                    value={settings.rateLimitPerMinute}
-                    onChange={(e) =>
-                      setSettings({ ...settings, rateLimitPerMinute: Number(e.target.value) || 10 })
-                    }
-                    style={inputStyle}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section style={cardStyle}>
-              <div style={sectionHead}>
-                <Bot size={16} color="#d4ff3f" />
-                <h2 style={sectionTitle}>Widget copy</h2>
-              </div>
-              <div style={{ display: 'grid', gap: '14px' }}>
-                <div>
-                  <label style={labelStyle}>WIDGET TITLE</label>
-                  <input
-                    value={settings.widgetTitle}
-                    onChange={(e) => setSettings({ ...settings, widgetTitle: e.target.value })}
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle}>WELCOME MESSAGE</label>
-                  <textarea
-                    rows={3}
-                    value={settings.welcomeMessage}
-                    onChange={(e) => setSettings({ ...settings, welcomeMessage: e.target.value })}
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle}>INPUT PLACEHOLDER</label>
-                  <input
-                    value={settings.placeholder}
-                    onChange={(e) => setSettings({ ...settings, placeholder: e.target.value })}
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle}>SUGGESTED QUESTIONS</label>
-                  <div style={{ display: 'grid', gap: '8px' }}>
-                    {settings.suggestedQuestions.map((q, idx) => (
-                      <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px' }}>
-                        <input
-                          value={q}
-                          onChange={(e) => updateSuggested(idx, e.target.value)}
-                          style={inputStyle}
-                        />
-                        <button type="button" onClick={() => removeSuggested(idx)} style={ghostBtn}>
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                    {settings.suggestedQuestions.length < 6 && (
-                      <button type="button" onClick={addSuggested} style={ghostBtn}>
-                        + Add suggestion
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section style={cardStyle}>
-              <div style={sectionHead}>
-                <MessagesSquare size={16} color="#d4ff3f" />
-                <h2 style={sectionTitle}>System prompt</h2>
-              </div>
-              <p style={{ margin: '0 0 10px', fontSize: '12.5px', color: 'rgba(255,255,255,0.45)' }}>
-                Live portfolio data (profile, projects, skills, services, experience) is appended automatically on every reply.
-              </p>
-              <textarea
-                rows={8}
-                value={settings.systemPrompt}
-                onChange={(e) => setSettings({ ...settings, systemPrompt: e.target.value })}
-                style={inputStyle}
-              />
-            </section>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="submit" disabled={saving} style={primaryBtn}>
-                <Save size={16} />
-                <span>{saving ? 'Saving…' : 'Save chatbot settings'}</span>
-              </button>
-            </div>
-          </form>
-        )
-      )}
-
-      {tab === 'conversations' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '16px', minHeight: '520px' }}>
-          <div style={{ ...cardStyle, padding: '12px', overflow: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '11px', color: 'rgba(255,255,255,0.45)' }}>
-                RECENT CHATS
-              </span>
-              <button type="button" onClick={() => void loadConversations()} style={{ ...ghostBtn, padding: '4px 8px' }}>
-                <RefreshCw size={12} />
-              </button>
-            </div>
-            {loadingChats ? (
-              <div style={{ padding: 14, display: 'grid', gap: 10 }}>{[0, 1, 2, 3].map((i) => <span key={i} className="admin-shimmer" style={{ height: 38 }} />)}</div>
-            ) : conversations.length === 0 ? (
-              <div style={{ padding: '20px', color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>No conversations yet.</div>
-            ) : (
-              conversations.map((c) => {
-                const active = selectedId === c.id
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => void openConversation(c.id)}
-                    style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      background: active ? 'rgba(212,255,63,0.12)' : 'transparent',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      borderRadius: '6px',
-                      padding: '10px',
-                      marginBottom: '8px',
-                      color: '#fff',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ fontSize: '12px', fontFamily: 'IBM Plex Mono, monospace', color: '#d4ff3f' }}>
-                      {c.last_provider || 'unknown'} · {c.message_count} msgs
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>
-                      {new Date(c.updated_at).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', marginTop: '2px' }}>
-                      {c.visitor_ip || 'ip hidden'}
-                    </div>
-                  </button>
-                )
-              })
-            )}
-          </div>
-
-          <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', minHeight: '520px' }}>
-            {!selectedId ? (
-              <div style={{ margin: 'auto', color: 'rgba(255,255,255,0.4)', fontSize: '13px' }}>
-                Select a conversation to inspect messages.
-              </div>
-            ) : (
-              <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '12px', color: 'rgba(255,255,255,0.55)' }}>
-                    Conversation {selectedId.slice(0, 8)}…
-                  </div>
-                  <button type="button" onClick={() => void handleDeleteConversation(selectedId)} style={{ ...ghostBtn, color: '#ff7b7b', borderColor: 'rgba(255,80,80,0.3)' }}>
-                    <Trash2 size={13} /> Delete
-                  </button>
-                </div>
-                <div style={{ overflow: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-                  {messages.map((m) => (
-                    <div
-                      key={m.id}
-                      style={{
-                        alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                        maxWidth: '85%',
-                        background: m.role === 'user' ? 'rgba(212,255,63,0.15)' : '#0a0a08',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        borderRadius: '8px',
-                        padding: '10px 12px',
-                        fontSize: '13.5px',
-                        lineHeight: 1.45,
-                        whiteSpace: 'pre-wrap',
-                      }}
-                    >
-                      <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', marginBottom: '4px', fontFamily: 'IBM Plex Mono, monospace' }}>
-                        {m.role.toUpperCase()}
-                        {m.provider ? ` · ${m.provider}` : ''}
-                      </div>
-                      {m.content}
-                    </div>
+              {conversations === null ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <span key={i} className="admin-shimmer" style={{ height: 52, borderRadius: 8 }} />
                   ))}
                 </div>
-              </>
-            )}
+              ) : conversations.length === 0 ? (
+                <AdminEmpty icon={<MessagesSquare size={20} />}>No conversations yet.</AdminEmpty>
+              ) : (
+                <div className="admin-chat-list">
+                  {conversations.map((c, i) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={['admin-chat-item', selectedId === c.id ? 'is-active' : ''].join(' ')}
+                      style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
+                      onClick={() => void openConversation(c.id)}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5 }}>
+                        <strong>{c.message_count} messages</strong>
+                        <span className="admin-row-sub">
+                          <RelativeTime iso={c.updated_at} />
+                        </span>
+                      </div>
+                      <div className="admin-row-sub" style={{ marginTop: 4 }}>
+                        {c.last_provider || 'unknown'} · {c.visitor_ip || 'ip hidden'}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="admin-card" style={{ minHeight: 420, display: 'flex', flexDirection: 'column' }}>
+              {!selected ? (
+                <AdminEmpty icon={<MessagesSquare size={20} />}>Select a conversation to read it.</AdminEmpty>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                    <div>
+                      <div className="admin-row-title">Conversation {selected.id.slice(0, 8)}</div>
+                      <div className="admin-row-sub">
+                        Started {new Date(selected.created_at).toLocaleString()} · {selected.last_provider || 'unknown'}
+                      </div>
+                    </div>
+                    <AdminButton variant="danger" className="admin-btn-sm" onClick={() => void handleDeleteConversation(selected.id)}>
+                      <Trash2 size={12} /> Delete
+                    </AdminButton>
+                  </div>
+                  {loadingThread ? (
+                    <div style={{ display: 'grid', gap: 10 }}>
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} className="admin-shimmer" style={{ height: 44, width: i % 2 ? '60%' : '75%', justifySelf: i % 2 ? 'end' : 'start', borderRadius: 14 }} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="admin-chat-thread" ref={threadRef}>
+                      {messages.map((m, i) => (
+                        <div key={m.id} className={['admin-bubble', m.role === 'user' ? 'is-user' : 'is-assistant'].join(' ')} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
+                          <div className="admin-bubble-meta">
+                            {m.role === 'user' ? 'Visitor' : 'Assistant'}
+                            {m.provider ? ` · ${m.provider}` : ''} · {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                          {m.content}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      <AdminSaveBar dirty={dirty} saving={saving} onSave={() => void handleSave()} onReset={() => setSettings(JSON.parse(snapshot) as ChatbotSettings)} />
     </div>
   )
 }
 
 function StatusPill({ label, ok, hint }: { label: string; ok: boolean; hint: string }) {
   return (
-    <div
-      style={{
-        background: ok ? 'rgba(34,197,94,0.1)' : 'rgba(255,80,80,0.1)',
-        border: `1px solid ${ok ? 'rgba(34,197,94,0.3)' : 'rgba(255,80,80,0.3)'}`,
-        borderRadius: '6px',
-        padding: '12px',
-      }}
-    >
-      <div style={{ fontWeight: 700, fontSize: '13px', color: ok ? '#4ade80' : '#ff7b7b' }}>
+    <div className={['admin-status-pill', ok ? '' : 'is-off'].join(' ')}>
+      <strong>
+        {ok ? <span className="admin-live-dot" /> : null}
         {label}: {ok ? 'Configured' : 'Missing'}
-      </div>
-      <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.45)', marginTop: '4px', fontFamily: 'IBM Plex Mono, monospace' }}>
-        {hint}
-      </div>
+      </strong>
+      <span>{hint}</span>
     </div>
   )
 }
@@ -730,54 +573,34 @@ function KeyListEditor({
 }) {
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-        <label style={{ ...labelStyle, marginBottom: 0 }}>{title.toUpperCase()}</label>
-        <button type="button" onClick={onAdd} disabled={rows.length >= 20} style={{ ...ghostBtn, padding: '6px 10px' }}>
-          + Add key
-        </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <span className="admin-label">
+          {title} · {rows.length}
+        </span>
+        <AdminButton variant="ghost" className="admin-btn-sm" onClick={onAdd} disabled={rows.length >= 20}>
+          <Plus size={12} /> Add key
+        </AdminButton>
       </div>
       {rows.length === 0 ? (
-        <div style={{ padding: '14px', border: '1px dashed rgba(255,255,255,0.12)', borderRadius: '6px', color: 'rgba(255,255,255,0.4)', fontSize: '12.5px' }}>
-          No keys yet. Click “Add key” to paste one from Google AI Studio or Groq.
+        <div className="admin-field-hint" style={{ padding: 14, border: '1px dashed var(--admin-border-strong)', borderRadius: 10 }}>
+          No keys yet. Click “Add key” to paste one.
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '10px' }}>
+        <div style={{ display: 'grid', gap: 10 }}>
           {rows.map((row, index) => (
-            <div
-              key={row.id}
-              style={{
-                background: '#0a0a08',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '8px',
-                padding: '12px',
-                display: 'grid',
-                gap: '8px',
-              }}
-            >
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '8px', alignItems: 'center' }}>
-                <input
-                  value={row.label}
-                  onChange={(e) => onChange(row.id, { label: e.target.value })}
-                  style={inputStyle}
-                  placeholder={`Key ${index + 1}`}
-                />
-                <label style={{ ...toggleRow, margin: 0, fontSize: '12px' }}>
-                  <input
-                    type="checkbox"
-                    checked={row.enabled}
-                    onChange={(e) => onChange(row.id, { enabled: e.target.checked })}
-                  />
-                  On
-                </label>
-                <button type="button" onClick={() => onRemove(row.id)} style={{ ...ghostBtn, padding: '8px 10px', color: '#ff8f8f' }}>
+            <div key={row.id} className="admin-key-row" style={{ opacity: row.enabled ? 1 : 0.6 }}>
+              <div className="admin-key-row-top">
+                <input className="admin-input" value={row.label} onChange={(e) => onChange(row.id, { label: e.target.value })} placeholder={`Key ${index + 1}`} />
+                <AdminSwitch size="sm" checked={row.enabled} onChange={(v) => onChange(row.id, { enabled: v })} />
+                <button type="button" className="admin-icon-btn" aria-label="Remove key" onClick={() => onRemove(row.id)} style={{ color: '#ff8f8f' }}>
                   <Trash2 size={14} />
                 </button>
               </div>
               <input
                 type="password"
+                className="admin-input"
                 value={row.keyInput}
                 onChange={(e) => onChange(row.id, { keyInput: e.target.value })}
-                style={inputStyle}
                 placeholder={row.hasKey ? `Saved: ${row.keyMasked} (leave blank to keep)` : placeholder}
                 autoComplete="off"
               />
@@ -787,83 +610,4 @@ function KeyListEditor({
       )}
     </div>
   )
-}
-
-const cardStyle: React.CSSProperties = {
-  background: '#121210',
-  border: '1px solid rgba(255,255,255,0.08)',
-  borderRadius: '8px',
-  padding: '24px',
-}
-
-const sectionHead: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  marginBottom: '16px',
-}
-
-const sectionTitle: React.CSSProperties = {
-  fontFamily: 'Syne, sans-serif',
-  fontWeight: 700,
-  fontSize: '17px',
-  margin: 0,
-  color: '#fff',
-}
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '11px',
-  fontFamily: 'IBM Plex Mono, monospace',
-  color: 'rgba(255,255,255,0.6)',
-  marginBottom: '6px',
-}
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  background: '#0a0a08',
-  border: '1px solid rgba(255,255,255,0.12)',
-  color: '#fff',
-  padding: '10px 12px',
-  borderRadius: '6px',
-  fontSize: '14px',
-}
-
-const toggleRow: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '10px',
-  fontSize: '13.5px',
-  color: 'rgba(255,255,255,0.8)',
-  cursor: 'pointer',
-}
-
-const primaryBtn: React.CSSProperties = {
-  background: '#d4ff3f',
-  color: '#0e0e0c',
-  border: 'none',
-  padding: '12px 28px',
-  borderRadius: '6px',
-  fontWeight: 700,
-  fontSize: '14px',
-  fontFamily: 'Syne, sans-serif',
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '8px',
-}
-
-const ghostBtn: React.CSSProperties = {
-  background: 'transparent',
-  border: '1px solid rgba(255,255,255,0.14)',
-  color: 'rgba(255,255,255,0.75)',
-  padding: '8px 12px',
-  borderRadius: '6px',
-  fontSize: '12px',
-  fontFamily: 'IBM Plex Mono, monospace',
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
 }
