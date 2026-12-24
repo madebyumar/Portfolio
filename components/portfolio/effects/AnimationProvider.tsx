@@ -1,14 +1,16 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { Suspense, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { setupInteractions } from './interactions'
 import { ScrollTopRing } from './ScrollTopRing'
+import { RouteProgress } from './RouteProgress'
 
 const PublicPalette = dynamic(() => import('./PublicPalette').then((m) => m.PublicPalette), { ssr: false })
+const ExitIntent = dynamic(() => import('./ExitIntent').then((m) => m.ExitIntent), { ssr: false })
 
-export function AnimationProvider({ children }: { children: React.ReactNode }) {
+export function AnimationProvider({ children, bookingUrl }: { children: React.ReactNode; bookingUrl?: string }) {
   const pathname = usePathname()
   const firstPath = useRef(pathname)
   const isAdmin = Boolean(pathname?.startsWith('/admin'))
@@ -188,9 +190,13 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
   if (isAdmin) return <>{children}</>
   return (
     <>
+      <Suspense fallback={null}>
+        <RouteProgress />
+      </Suspense>
       {children}
       <ScrollTopRing />
       <PublicPalette />
+      <ExitIntent bookingUrl={bookingUrl} />
     </>
   )
 }

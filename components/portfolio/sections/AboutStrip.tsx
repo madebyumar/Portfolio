@@ -65,6 +65,7 @@ export function AboutStrip({
               objectPosition: 'top',
               display: 'block',
               border: '1px solid var(--line-25)',
+              background: 'var(--card)',
               transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
               cursor: 'pointer',
             }}

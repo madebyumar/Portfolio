@@ -9,6 +9,7 @@ import { MediaImage } from '../shared/MediaImage'
 import { Breadcrumbs } from '../shared/Breadcrumbs'
 import { BeforeAfter, DemoVideo, Lightbox } from './CaseMedia'
 import { isProjectMorphing } from '../shared/viewTransition'
+import { contactHref, guessProjectType, whatsappWithText } from '@/lib/contact-link'
 import type { BlogPost, Profile, Project } from '@/lib/data/types'
 
 interface ProjectPageClientProps {
@@ -30,6 +31,10 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
   const gallery = project.gallery || []
   const images = [project.img, ...gallery].filter((src): src is string => Boolean(src))
   const metrics = project.metrics || []
+  const similarHref = contactHref({
+    type: guessProjectType(`${project.category} ${project.title} ${(project.tech || []).join(' ')}`),
+    subject: `A project like ${project.title}`,
+  })
 
   const email = profile?.email || 'contact@umarshoaib.com'
   const whatsapp = profile?.whatsapp || 'https://wa.me/923030890952'
@@ -362,13 +367,16 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
               >
                 WANT SOMETHING LIKE THIS?
               </div>
+              <Link href={similarHref} className="case-link is-primary" data-track="hire_cta" data-track-source="case-sidebar" style={{ textAlign: 'center' }}>
+                START A SIMILAR PROJECT →
+              </Link>
               <a
                 id="email-cta"
                 href={`mailto:${email}?subject=${encodeURIComponent(`Inquiry regarding ${project.title}`)}`}
                 style={{
                   padding: '13px 20px',
-                  background: 'var(--accent)',
-                  color: 'var(--accent-ink)',
+                  border: '1px solid var(--line-30)',
+                  color: 'var(--ink)',
                   fontWeight: 600,
                   fontSize: '14px',
                   textAlign: 'center',
@@ -382,7 +390,7 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
               {whatsapp && (
                 <a
                   id="whatsapp-cta"
-                  href={socialLink('whatsapp', whatsapp)}
+                  href={whatsappWithText(socialLink('whatsapp', whatsapp), `Hi Umar, I saw your ${project.title} case study and I'd like something similar.`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
@@ -433,6 +441,21 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
             )}
           </section>
         )}
+
+        <section className="case-cta" aria-label="Start a project">
+          <div>
+            <p>NEED SOMETHING LIKE THIS?</p>
+            <h2>Let&apos;s build your version of {project.title}.</h2>
+          </div>
+          <div className="case-cta-actions">
+            <Link href={similarHref} className="case-link is-primary" data-track="hire_cta" data-track-source="case-end">
+              START A SIMILAR PROJECT →
+            </Link>
+            <Link href="/hire" className="case-link">
+              SEE PACKAGES
+            </Link>
+          </div>
+        </section>
 
         {prev && next && (
           <nav aria-label="More case studies" className="case-pager">

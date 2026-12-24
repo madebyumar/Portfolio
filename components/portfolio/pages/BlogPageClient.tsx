@@ -198,15 +198,36 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
 
         <div style={{ borderTop: '1px solid var(--line)' }}>
           {filteredBlogs.length === 0 ? (
-            <div
-              style={{
-                padding: '60px 0',
-                textAlign: 'center',
-                fontFamily: 'var(--font-mono), monospace',
-                color: 'var(--ink-50)',
-              }}
-            >
-              No articles found matching your criteria.
+            <div className="blog-empty" role="status">
+              <p className="blog-empty-title">
+                No articles match {searchQuery ? <>“{searchQuery}”</> : 'that filter'}
+                {selectedTag !== 'All' ? <> in {selectedTag}</> : null}.
+              </p>
+              <button
+                type="button"
+                className="case-link"
+                onClick={() => {
+                  setSearchQuery('')
+                  setSelectedTag('All')
+                }}
+              >
+                CLEAR SEARCH
+              </button>
+              {blogs.length > 0 && (
+                <>
+                  <p className="blog-empty-sub">Try one of the latest instead:</p>
+                  <ul className="blog-empty-list">
+                    {blogs.slice(0, 3).map((b) => (
+                      <li key={b.slug}>
+                        <Link href={`/blog/${encodeURIComponent(b.slug)}`}>
+                          <span>{b.title}</span>
+                          <small>{b.tag || 'Article'} →</small>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           ) : (
             pagedBlogs.map((post, idx) => {

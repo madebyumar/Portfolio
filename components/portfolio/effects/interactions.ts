@@ -6,6 +6,7 @@
  *  data-tilt         3D tilt toward the pointer, with a spotlight that follows it (--mx / --my)
  *  data-scroll-line  sets --progress (0 to 1) as the element scrolls through the viewport
  *  .case-link, [data-ripple]  ink ripple on touch devices
+ *  data-track        send an analytics event on click (data-track-source optional)
  *
  * Plus a custom cursor on fine pointers, a "come back" tab title and a console note.
  * Returns a cleanup function.
@@ -14,6 +15,19 @@ export function setupInteractions(): () => void {
   const cleanups: Array<() => void> = []
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
+  // ── Analytics clicks declared in markup: data-track="event" data-track-source="where" ──
+  {
+    const onClick = (e: MouseEvent) => {
+      const el = (e.target as Element | null)?.closest<HTMLElement>('[data-track]')
+      if (!el?.dataset.track) return
+      const name = el.dataset.track
+      const source = el.dataset.trackSource
+      void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent(name, source ? { source } : undefined))
+    }
+    document.addEventListener('click', onClick)
+    cleanups.push(() => document.removeEventListener('click', onClick))
+  }
 
   // ── Count-up ──
   if (!reduced) {

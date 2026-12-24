@@ -27,7 +27,7 @@ import { SeoHireStrip } from '@/components/portfolio/sections/SeoHireStrip'
 import { Footer } from '@/components/portfolio/shared/Footer'
 import { SEO_DESCRIPTION, SEO_KEYWORDS, SEO_TITLE } from '@/lib/seo/keywords'
 import { getSiteUrl } from '@/lib/env'
-import { jsonLdString, profilePageJsonLd } from '@/lib/seo/jsonld'
+import { jsonLdString, profilePageJsonLd, reviewsJsonLd } from '@/lib/seo/jsonld'
 
 export const revalidate = 60
 
@@ -61,6 +61,7 @@ export default async function HomePage() {
     getLiveServices(),
     getSiteOps(),
   ])
+  const reviewLd = reviewsJsonLd(getSiteUrl(), liveTestimonials)
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
@@ -68,6 +69,9 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(profilePageJsonLd(getSiteUrl())) }}
       />
+      {reviewLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(reviewLd) }} />
+      )}
       <Navbar name={liveProfile?.name} timezone={liveProfile?.timezone} ianaTimezone={liveProfile?.ianaTimezone} />
       <main id="main-content">
         <Hero

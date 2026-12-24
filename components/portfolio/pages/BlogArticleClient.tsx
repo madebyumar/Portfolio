@@ -9,7 +9,8 @@ import { socialLink } from '../socialLinks'
 import { extractToc, renderMarkdown } from '@/lib/markdown'
 import type { BlogPost, Profile } from '@/lib/data/types'
 import { serviceCtaForPost } from '@/lib/blog-service-match'
-import { FloatingToc, HelpfulVote, NewsletterForm, ReadingTimeLeft, ShareButtons, highlightCode } from './ArticleExtras'
+import { FloatingToc, HelpfulVote, NewsletterForm, ReadingTimeLeft, ShareButtons, highlightCode } from './ArticleExtras'
+import { showToast } from '@/lib/ui/toast'
 
 interface BlogArticleClientProps {
   post: BlogPost
@@ -71,6 +72,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
       btn.addEventListener('click', () => {
         void navigator.clipboard?.writeText(pre.innerText).then(() => {
           btn.textContent = 'Copied ✓'
+          showToast('Code copied to clipboard')
           window.setTimeout(() => (btn.textContent = 'Copy'), 1600)
         })
       })

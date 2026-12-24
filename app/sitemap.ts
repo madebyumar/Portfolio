@@ -39,6 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: base, lastModified: latestBlog, images: [`${base}/opengraph-image`] },
     { url: `${base}/hire` },
     { url: `${base}/work` },
+    { url: `${base}/about` },
     ...serviceRoutes,
     { url: `${base}/blog`, lastModified: latestBlog },
     { url: `${base}/privacy` },

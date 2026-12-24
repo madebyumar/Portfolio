@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { showToast } from '@/lib/ui/toast'
 
 /** Highlights code blocks in the article body, loading highlight.js only when the post has code. */
 export async function highlightCode(root: HTMLElement) {
@@ -108,6 +109,7 @@ export function ShareButtons({ title, path }: { title: string; path: string }) {
         onClick={() => {
           void navigator.clipboard?.writeText(url()).then(() => {
             setCopied(true)
+            showToast('Link copied to clipboard')
             track('copy')
             window.setTimeout(() => setCopied(false), 1800)
           })

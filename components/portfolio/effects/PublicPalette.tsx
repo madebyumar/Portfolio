@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useFocusTrap } from '../shared/useFocusTrap'
 
 interface Entry {
   title: string
@@ -21,6 +22,7 @@ const PAGES: Entry[] = [
   { title: 'Home', href: '/', meta: 'Page', tags: [], group: 'Pages' },
   { title: 'Work & case studies', href: '/work', meta: 'Page', tags: ['projects', 'portfolio'], group: 'Pages' },
   { title: 'Services', href: '/services', meta: 'Page', tags: [], group: 'Pages' },
+  { title: 'About & story', href: '/about', meta: 'Page', tags: ['bio', 'experience', 'background', 'me'], group: 'Pages' },
   { title: 'Blog', href: '/blog', meta: 'Page', tags: ['articles', 'writing'], group: 'Pages' },
   { title: 'Hire me', href: '/hire', meta: 'Page', tags: ['pricing', 'packages', 'faq'], group: 'Pages' },
   { title: 'Contact', href: '/#contact', meta: 'Section', tags: ['email', 'message', 'talk'], group: 'Pages' },
@@ -36,6 +38,9 @@ export function PublicPalette() {
   const loaded = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [indexReady, setIndexReady] = useState(false)
+  useFocusTrap(panelRef, open)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,6 +73,7 @@ export function PublicPalette() {
       fetch('/api/search-index')
         .then((r) => (r.ok ? (r.json() as Promise<IndexResponse>) : null))
         .then((data) => {
+          setIndexReady(true)
           if (!data) return
           setEntries([
             ...PAGES,
@@ -77,6 +83,7 @@ export function PublicPalette() {
           ])
         })
         .catch(() => {
+          setIndexReady(true)
           loaded.current = false
         })
     }
@@ -112,6 +119,7 @@ export function PublicPalette() {
   const go = (entry: Entry | undefined) => {
     if (!entry) return
     close()
+    window.dispatchEvent(new Event('route:start'))
     router.push(entry.href)
   }
 
@@ -123,7 +131,7 @@ export function PublicPalette() {
 
   return (
     <div className="pp-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="pp-panel" role="dialog" aria-modal="true" aria-label="Search the site">
+      <div ref={panelRef} className="pp-panel" role="dialog" aria-modal="true" aria-label="Search the site">
         <div className="pp-input">
           <span aria-hidden="true">⌕</span>
           <input
@@ -157,7 +165,7 @@ export function PublicPalette() {
           <kbd>ESC</kbd>
         </div>
         <ul id="pp-results" ref={listRef} role="listbox" className="pp-list">
-          {results.length === 0 && <li className="pp-empty">No results for “{query}”.</li>}
+          {results.length === 0 && indexReady && <li className="pp-empty">No results for “{query}”.</li>}
           {results.map((r, i) => {
             const header = i === 0 || results[i - 1].group !== r.group ? r.group : null
             return (
@@ -179,6 +187,13 @@ export function PublicPalette() {
               </li>
             )
           })}
+          {!indexReady &&
+            [0, 1, 2].map((i) => (
+              <li key={`sk-${i}`} role="presentation" className="pp-skeleton" aria-hidden="true">
+                <span />
+                <small />
+              </li>
+            ))}
         </ul>
         <div className="pp-foot">
           <span>

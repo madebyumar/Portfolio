@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { getLiveProfile, getLiveProjects } from '@/lib/data/portfolio'
 import { WorkPageClient } from '@/components/portfolio/pages/WorkPageClient'
+import { breadcrumbJsonLd, jsonLdString } from '@/lib/seo/jsonld'
+import { getSiteUrl } from '@/lib/env'
 
 export const revalidate = 60
 
@@ -23,5 +25,13 @@ export const metadata: Metadata = {
 
 export default async function WorkPage() {
   const [projects, profile] = await Promise.all([getLiveProjects(), getLiveProfile()])
-  return <WorkPageClient projects={projects || []} profile={profile || undefined} />
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd(getSiteUrl(), 'Work', '/work')) }}
+      />
+      <WorkPageClient projects={projects || []} profile={profile || undefined} />
+    </>
+  )
 }

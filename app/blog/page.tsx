@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { blogCards, getLiveBlogs, getLiveProfile } from '@/lib/data/portfolio'
 import { BlogPageClient } from '@/components/portfolio/pages/BlogPageClient'
 import { getSiteUrl } from '@/lib/env'
-import { blogIndexJsonLd, jsonLdString } from '@/lib/seo/jsonld'
+import { blogIndexJsonLd, breadcrumbJsonLd, jsonLdString } from '@/lib/seo/jsonld'
 
 export const revalidate = 60
 
@@ -37,6 +37,10 @@ export default async function BlogPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(blogIndexJsonLd(getSiteUrl(), liveBlogs || [])) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd(getSiteUrl(), 'Blog', '/blog')) }}
       />
     <Suspense fallback={<div style={{ minHeight: '100vh', background: 'var(--bg)' }} />}>
       <BlogPageClient blogs={blogCards(liveBlogs)} profile={liveProfile || undefined} />

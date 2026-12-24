@@ -22,12 +22,14 @@ export function SplitText({
   return (
     <Tag id={id} className={`split${className ? ` ${className}` : ''}`} style={style} aria-label={text} data-reveal>
       {words.map((w, i) => (
-        <span key={i} className="split-mask" aria-hidden="true">
-          <span className="split-word" style={{ '--i': i } as React.CSSProperties}>
-            {w}
+        <React.Fragment key={i}>
+          <span className="split-mask" aria-hidden="true">
+            <span className="split-word" style={{ '--i': i } as React.CSSProperties}>
+              {w}
+            </span>
           </span>
           {i < words.length - 1 ? ' ' : null}
-        </span>
+        </React.Fragment>
       ))}
     </Tag>
   )
@@ -39,12 +41,14 @@ export function SplitWords({ text }: { text: string }) {
   return (
     <>
       {words.map((w, i) => (
-        <span key={i} className="split-mask" aria-hidden="true">
-          <span className="split-word" style={{ '--i': i } as React.CSSProperties}>
-            {w}
+        <React.Fragment key={i}>
+          <span className="split-mask" aria-hidden="true">
+            <span className="split-word" style={{ '--i': i } as React.CSSProperties}>
+              {w}
+            </span>
           </span>
           {i < words.length - 1 ? ' ' : null}
-        </span>
+        </React.Fragment>
       ))}
     </>
   )

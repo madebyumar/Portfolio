@@ -156,6 +156,61 @@ export function profilePageJsonLd(siteUrl: string) {
   }
 }
 
+interface ReviewSource {
+  quote?: string | null
+  author?: string | null
+  rating?: number | null
+  company?: string | null
+}
+
+/**
+ * Review + AggregateRating for the person, built only from testimonials stored in the
+ * database (never the built-in placeholders). Returns null when nothing is rated, so the
+ * page doesn't publish an empty rating. Google doesn't show stars for reviews a business
+ * hosts about itself, but the markup still describes the page accurately for other parsers.
+ */
+export function reviewsJsonLd(siteUrl: string, testimonials: ReviewSource[] | null | undefined) {
+  const rated = (testimonials || []).filter(
+    (t) => t.quote && t.author && typeof t.rating === 'number' && t.rating >= 1 && t.rating <= 5,
+  )
+  if (!rated.length) return null
+  const avg = rated.reduce((n, t) => n + (t.rating as number), 0) / rated.length
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    '@id': `${siteUrl}/#person`,
+    name: 'Umar Shoaib',
+    url: siteUrl,
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Math.round(avg * 10) / 10,
+      bestRating: 5,
+      worstRating: 1,
+      reviewCount: rated.length,
+    },
+    review: rated.map((t) => ({
+      '@type': 'Review',
+      reviewBody: t.quote,
+      author: { '@type': 'Person', name: t.author },
+      reviewRating: { '@type': 'Rating', ratingValue: t.rating, bestRating: 5, worstRating: 1 },
+    })),
+  }
+}
+
+/** BreadcrumbList for deeper pages: Home > ...trail (each item is [name, path]). */
+export function breadcrumbTrailJsonLd(siteUrl: string, trail: [string, string][]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [['Home', ''] as [string, string], ...trail].map(([name, path], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: `${siteUrl}${path}`,
+    })),
+  }
+}
+
 export function blogIndexJsonLd(siteUrl: string, posts: BlogPost[]) {
   return {
     '@context': 'https://schema.org',

@@ -1,3 +1,4 @@
+import type { Project } from '@/lib/data/types'
 /**
  * Service landing pages (/services/[slug]). Each page targets one commercial keyword
  * cluster, modelled on what ranks for it (Upwork/Clutch/agency pages): answer-first intro,
@@ -845,4 +846,22 @@ export const SERVICE_PROCESS = [
 
 export function getService(slug: string): ServiceDef | undefined {
   return SERVICES.find((s) => s.slug === slug)
+}
+
+function escapeRe(v: string) {
+  return v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** Case studies whose title, category or stack match the service (best match first). */
+export function projectsForService(s: ServiceDef, projects: Project[]): Project[] {
+  const res = s.techMatch.map((t) => new RegExp(`(^|[^a-z0-9])${escapeRe(t)}($|[^a-z0-9])`, 'i'))
+  return projects
+    .map((p) => {
+      const hay = [p.title, p.category, p.context, ...(p.tech || [])].filter(Boolean).join(' ')
+      return { p, score: res.filter((re) => re.test(hay)).length }
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4)
+    .map((x) => x.p)
 }

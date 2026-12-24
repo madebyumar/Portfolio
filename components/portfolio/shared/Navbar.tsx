@@ -41,14 +41,18 @@ export function Navbar({
     pathname === '/'
       ? homeSection === 'projects'
         ? 'work'
-        : homeSection
+        : homeSection === 'experience'
+          ? 'about'
+          : homeSection
       : pathname?.startsWith('/services')
         ? 'services'
         : pathname?.startsWith('/work') || pathname?.startsWith('/project')
           ? 'work'
           : pathname?.startsWith('/blog')
             ? 'blog'
-            : ''
+            : pathname?.startsWith('/about')
+              ? 'about'
+              : ''
   const navClass = (key: string) => `nav-link${activeKey === key ? ' is-active' : ''}`
   const current = (key: string) => (activeKey === key ? ('page' as const) : undefined)
 
@@ -110,9 +114,21 @@ export function Navbar({
   const handleToggleTheme = () => {
     if (typeof window !== 'undefined') {
       const win = window as unknown as { umarTheme?: { get: () => string; toggle: () => void } }
-      if (win.umarTheme) {
-        win.umarTheme.toggle()
-        setThemeIcon(win.umarTheme.get() === 'light' ? 'Dark' : 'Light')
+      const theme = win.umarTheme
+      if (theme) {
+        const swap = () => {
+          theme.toggle()
+          setThemeIcon(theme.get() === 'light' ? 'Dark' : 'Light')
+        }
+        // Cross-fade the whole page between themes where View Transitions exist.
+        const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+        if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          document.documentElement.classList.add('theme-fading')
+          const vt = doc.startViewTransition(swap) as { finished?: Promise<void> } | undefined
+          void vt?.finished?.finally(() => document.documentElement.classList.remove('theme-fading'))
+        } else {
+          swap()
+        }
       }
     }
   }
@@ -196,8 +212,8 @@ export function Navbar({
           <Link href="/#skills" className={navClass('skills')} aria-current={current('skills')}>
             SKILLS
           </Link>
-          <Link href="/#experience" className={navClass('experience')} aria-current={current('experience')}>
-            EXPERIENCE
+          <Link href="/about" className={navClass('about')} aria-current={current('about')}>
+            ABOUT
           </Link>
           <Link href="/blog" className={navClass('blog')} aria-current={current('blog')}>
             BLOG
@@ -288,7 +304,7 @@ export function Navbar({
             <Link href="/services" onClick={() => setMenuOpen(false)}>SERVICES <span aria-hidden="true">↗</span></Link>
             <Link href="/work" onClick={() => setMenuOpen(false)}>WORK <span aria-hidden="true">↗</span></Link>
             <Link href="/#skills" onClick={() => setMenuOpen(false)}>SKILLS <span aria-hidden="true">↗</span></Link>
-            <Link href="/#experience" onClick={() => setMenuOpen(false)}>EXPERIENCE <span aria-hidden="true">↗</span></Link>
+            <Link href="/about" onClick={() => setMenuOpen(false)}>ABOUT <span aria-hidden="true">↗</span></Link>
             <Link href="/blog" onClick={() => setMenuOpen(false)}>BLOG <span aria-hidden="true">↗</span></Link>
             <Link href="/#contact" onClick={() => setMenuOpen(false)}>CONTACT <span aria-hidden="true">↗</span></Link>
           </div>

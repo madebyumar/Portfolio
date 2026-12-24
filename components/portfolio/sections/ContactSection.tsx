@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { socialLink } from '../socialLinks'
+import { PROJECT_TYPES as SHARED_TYPES, whatsappWithText, type ContactPrefill } from '@/lib/contact-link'
 import { TurnstileField } from '@/components/portfolio/effects/TurnstileField'
 
 interface ContactSectionProps {
@@ -11,7 +12,7 @@ interface ContactSectionProps {
   cvUrl?: string
 }
 
-const PROJECT_TYPES = ['Web app', 'API / backend', 'AI integration', 'Website', 'Fix / improve', 'Other']
+const PROJECT_TYPES: readonly string[] = SHARED_TYPES
 const BUDGETS = ['Under $1k', '$1k – $5k', '$5k – $15k', '$15k+', 'Not sure yet']
 const TIMELINES = ['ASAP', 'Within a month', '1 – 3 months', 'Flexible']
 
@@ -41,6 +42,43 @@ export function ContactSection({
 
   const onTurnstile = useCallback((token: string) => setTurnstileToken(token), [])
 
+  // Open and pre-fill the form from ?type=&subject=… links (case studies, /hire quiz) or the
+  // in-page `contact:prefill` event, then bring it into view.
+  useEffect(() => {
+    const apply = (p: ContactPrefill) => {
+      const pick = (v: string | undefined, list: readonly string[]) => (v && list.includes(v) ? v : '')
+      setFormData((f) => ({
+        ...f,
+        projectType: pick(p.type, PROJECT_TYPES) || f.projectType,
+        budget: pick(p.budget, BUDGETS) || f.budget,
+        timeline: pick(p.timeline, TIMELINES) || f.timeline,
+        subject: p.subject ? p.subject.slice(0, 200) : f.subject,
+        message: p.message && !f.message ? p.message.slice(0, 2000) : f.message,
+      }))
+      setSentSuccess(false)
+      setShowForm(true)
+      window.setTimeout(() => {
+        document.getElementById('contact-inquiry-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        document.getElementById('contact-name')?.focus({ preventScroll: true })
+      }, 350)
+    }
+    const params = new URLSearchParams(window.location.search)
+    const fromUrl: ContactPrefill = {
+      type: params.get('type') || undefined,
+      subject: params.get('subject') || undefined,
+      budget: params.get('budget') || undefined,
+      timeline: params.get('timeline') || undefined,
+      message: params.get('message') || undefined,
+    }
+    const t = Object.values(fromUrl).some(Boolean) ? window.setTimeout(() => apply(fromUrl), 0) : 0
+    const onPrefill = (e: Event) => apply((e as CustomEvent<ContactPrefill>).detail || {})
+    window.addEventListener('contact:prefill', onPrefill)
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('contact:prefill', onPrefill)
+    }
+  }, [])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
@@ -59,6 +97,9 @@ export function ContactSection({
       const data = await res.json()
       if (res.ok && data.success) {
         setSentSuccess(true)
+        try {
+          sessionStorage.setItem('contact-sent', '1') // the exit-intent card stays away after this
+        } catch {}
         setFormData({ name: '', email: '', subject: '', message: '', company: '', projectType: '', budget: '', timeline: '' })
         setTurnstileToken('')
         void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('contact_submit'))
@@ -151,7 +192,7 @@ export function ContactSection({
         {whatsapp && (
           <a
             id="contact-whatsapp-link"
-            href={socialLink('whatsapp', whatsapp)}
+            href={whatsappWithText(socialLink('whatsapp', whatsapp), "Hi Umar, I found your portfolio and I'd like to talk about a project.")}
             target="_blank"
             rel="noopener noreferrer"
             style={{

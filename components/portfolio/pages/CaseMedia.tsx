@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { MediaImage } from '../shared/MediaImage'
+import { useFocusTrap } from '../shared/useFocusTrap'
 
 /** Full-screen image viewer with arrow-key / swipe navigation. */
 export function Lightbox({
@@ -18,6 +19,8 @@ export function Lightbox({
   onClose: () => void
 }) {
   const touchX = useRef<number | null>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(boxRef, true, true)
   const count = images.length
   const step = (d: number) => onChange((index + d + count) % count)
 
@@ -38,6 +41,7 @@ export function Lightbox({
 
   return (
     <div
+      ref={boxRef}
       role="dialog"
       aria-modal="true"
       aria-label={`${title} — image ${index + 1} of ${count}`}
@@ -55,7 +59,7 @@ export function Lightbox({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img key={index} src={images[index]} alt={`${title} — screenshot ${index + 1}`} onClick={(e) => e.stopPropagation()} />
-      <button type="button" className="case-lightbox-close" aria-label="Close" autoFocus onClick={onClose}>
+      <button type="button" className="case-lightbox-close" aria-label="Close" onClick={onClose}>
         ✕
       </button>
       {count > 1 && (

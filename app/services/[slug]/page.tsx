@@ -4,11 +4,10 @@ import { notFound } from 'next/navigation'
 import { Navbar } from '@/components/portfolio/shared/Navbar'
 import { Footer } from '@/components/portfolio/shared/Footer'
 import { getLiveBlogs, getLiveProfile, getLiveProjects } from '@/lib/data/portfolio'
-import type { Project } from '@/lib/data/types'
 import { getSiteOps } from '@/lib/site-ops'
 import { getSiteUrl } from '@/lib/env'
 import { jsonLdString, serviceJsonLd } from '@/lib/seo/jsonld'
-import { SERVICES, SERVICE_PROCESS, getService, type ServiceDef } from '@/lib/services'
+import { SERVICES, SERVICE_PROCESS, getService, projectsForService } from '@/lib/services'
 import { serviceLanguages } from '@/lib/i18n'
 import { LanguageLinks } from '@/components/portfolio/shared/LanguageLinks'
 
@@ -36,23 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: { type: 'website', title: ogTitle, description: s.metaDescription, url: path },
     twitter: { card: 'summary_large_image', title: ogTitle, description: s.metaDescription },
   }
-}
-
-function escapeRe(v: string) {
-  return v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function projectsFor(s: ServiceDef, projects: Project[]): Project[] {
-  const res = s.techMatch.map((t) => new RegExp(`(^|[^a-z0-9])${escapeRe(t)}($|[^a-z0-9])`, 'i'))
-  return projects
-    .map((p) => {
-      const hay = [p.title, p.category, p.context, ...(p.tech || [])].filter(Boolean).join(' ')
-      return { p, score: res.filter((re) => re.test(hay)).length }
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
-    .map((x) => x.p)
 }
 
 const mono = 'var(--font-mono), monospace'
@@ -89,7 +71,7 @@ export default async function ServicePage({ params }: Props) {
   ])
   const siteUrl = getSiteUrl()
   const email = profile?.email || 'contact@umarshoaib.com'
-  const related = projectsFor(s, projects || [])
+  const related = projectsForService(s, projects || [])
   const posts = s.blogSlugs
     .map((bs) => (blogs || []).find((b) => b.slug === bs))
     .filter((b): b is NonNullable<typeof b> => Boolean(b))

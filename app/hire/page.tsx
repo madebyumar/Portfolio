@@ -8,6 +8,8 @@ import { SEO_KEYWORDS } from '@/lib/seo/keywords'
 import { getSiteUrl } from '@/lib/env'
 import { breadcrumbJsonLd, hireJsonLd, jsonLdString } from '@/lib/seo/jsonld'
 import { Breadcrumbs } from '@/components/portfolio/shared/Breadcrumbs'
+import { HireQuiz } from '@/components/portfolio/sections/HireQuiz'
+import { contactHref } from '@/lib/contact-link'
 
 export const revalidate = 60
 
@@ -194,7 +196,7 @@ export default async function HirePage() {
             margin: '0 0 24px',
             fontFamily: 'var(--font-display), sans-serif',
             fontWeight: 800,
-            fontSize: 'clamp(40px, 7vw, 72px)',
+            fontSize: 'clamp(32px, 8.6vw, 72px)',
             lineHeight: 0.95,
             letterSpacing: '-0.02em',
             textTransform: 'uppercase',
@@ -291,6 +293,12 @@ export default async function HirePage() {
             SEE WORK
           </Link>
         </div>
+
+        <section className="hire-quiz-wrap" aria-labelledby="quiz">
+          <h2 id="quiz">Not sure where to start?</h2>
+          <p>Three quick questions, and I&apos;ll point you to the right package with your contact form filled in.</p>
+          <HireQuiz />
+        </section>
 
         <div style={{ borderTop: '1px solid var(--line)' }}>
           {SERVICES.map((s) => (
@@ -455,7 +463,12 @@ export default async function HirePage() {
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-                <Link href="/#contact" className={`case-link${p.featured ? ' is-primary' : ''}`}>
+                <Link
+                  href={contactHref({ subject: `${p.name} package` })}
+                  className={`case-link${p.featured ? ' is-primary' : ''}`}
+                  data-track="hire_cta"
+                  data-track-source={`package-${p.name.toLowerCase()}`}
+                >
                   START A {p.name.toUpperCase()} PROJECT →
                 </Link>
               </article>

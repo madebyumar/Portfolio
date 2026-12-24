@@ -227,7 +227,7 @@ export default async function RootLayout({
         <HeatmapTracker />
         <ConsentBanner />
         <MaintenanceWrapper enabled={siteOps.maintenanceMode}>
-          <AnimationProvider>{children}</AnimationProvider>
+          <AnimationProvider bookingUrl={siteOps.bookingUrl}>{children}</AnimationProvider>
           <ChatWidgetLazy />
         </MaintenanceWrapper>
       </body>

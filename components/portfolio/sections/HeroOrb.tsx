@@ -14,7 +14,7 @@ export function HeroOrb() {
     let mx = 0, my = 0, tx = 0, ty = 0
     let w = 0, h = 0
     let lw = 0, lh = 0, ldpr = 0
-    let raf: number
+    let raf = 0
 
     // Golden ratio icosahedron geometry
     const t = (1 + Math.sqrt(5)) / 2
@@ -159,7 +159,8 @@ export function HeroOrb() {
         wire(ax, ay, 1, activeAccent, 0.9, proj)
       }
 
-      if (!reducedMotion.matches) raf = requestAnimationFrame(loop)
+      if (!reducedMotion.matches && onScreen && !document.hidden) raf = requestAnimationFrame(loop)
+      else raf = 0
     }
 
     // Start drawing once the page is idle so the orb never competes with first paint and hydration.
@@ -167,7 +168,20 @@ export function HeroOrb() {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
       cancelIdleCallback?: (id: number) => void
     }
+    // Stop drawing while the hero is scrolled away or the tab is hidden; resume when it's back.
+    let onScreen = true
+    let started = false
+    const resume = () => {
+      if (started && !raf && onScreen && !document.hidden) raf = requestAnimationFrame(loop)
+    }
+    const vis = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+      resume()
+    })
+    vis.observe(canvas)
+    document.addEventListener('visibilitychange', resume)
     const start = () => {
+      started = true
       raf = requestAnimationFrame(loop)
     }
     const idleId = idleWin.requestIdleCallback ? idleWin.requestIdleCallback(start, { timeout: 1500 }) : window.setTimeout(start, 600)
@@ -181,6 +195,8 @@ export function HeroOrb() {
       if (idleWin.cancelIdleCallback) idleWin.cancelIdleCallback(idleId)
       else window.clearTimeout(idleId)
       cancelAnimationFrame(raf)
+      vis.disconnect()
+      document.removeEventListener('visibilitychange', resume)
       reducedMotion.removeEventListener('change', onMotionChange)
       window.removeEventListener('pointermove', onPointerMove)
       ro.disconnect()

@@ -1,7 +1,6 @@
-'use client'
-
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import Link from 'next/link'
+import { LocalClock } from './LocalClock'
 import { socialLink } from '../socialLinks'
 import { SERVICE_LINKS } from '@/lib/service-links'
 
@@ -30,31 +29,6 @@ export function Footer({
   timezone = 'GMT+5',
   ianaTimezone = 'Asia/Karachi',
 }: FooterProps) {
-  const [clock, setClock] = useState('--:--')
-
-  useEffect(() => {
-    function updateClock() {
-      try {
-        const time = new Date().toLocaleTimeString('en-GB', {
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: ianaTimezone || 'Asia/Karachi',
-        })
-        setClock(time)
-      } catch {
-        const d = new Date()
-        setClock(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
-      }
-    }
-    updateClock()
-    const t = setInterval(updateClock, 10000)
-    return () => clearInterval(t)
-  }, [ianaTimezone])
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
   return (
     <footer id="site-footer" style={{ borderTop: '1px solid var(--line)' }}>
       <div
@@ -147,8 +121,8 @@ export function Footer({
           <Link href="/#skills" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
             SKILLS
           </Link>
-          <Link href="/#experience" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
-            EXPERIENCE
+          <Link href="/about" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
+            ABOUT
           </Link>
           <Link href="/blog" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
             BLOG
@@ -156,9 +130,8 @@ export function Footer({
           <Link
             href="/hire"
             style={{ color: 'var(--ink-72)', textDecoration: 'none' }}
-            onClick={() => {
-              void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('hire_cta', { source: 'footer' }))
-            }}
+            data-track="hire_cta"
+            data-track-source="footer"
           >
             HIRE ME
           </Link>
@@ -238,7 +211,7 @@ export function Footer({
             {location.toUpperCase()}
           </span>
           <span id="footer-clock" style={{ color: 'var(--ink-60)' }}>
-            {clock} {timezone}
+            <LocalClock ianaTimezone={ianaTimezone || 'Asia/Karachi'} suffix={timezone} />
           </span>
           <span style={{ color: 'var(--ink-60)' }}>REPLIES WITHIN 24H</span>
         </div>
@@ -263,7 +236,7 @@ export function Footer({
         </span>
         <button
           id="back-to-top"
-          onClick={scrollToTop}
+          type="button"
           style={{
             background: 'none',
             border: '1px solid var(--line-25)',
