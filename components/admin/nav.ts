@@ -13,6 +13,7 @@ import {
   Palette,
   Image as ImageIcon,
   Users,
+  Mail,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -35,6 +36,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { href: '/admin', label: 'Overview', icon: LayoutDashboard, hint: 'Dashboard home' },
       { href: '/admin/analytics', label: 'Analytics', icon: Globe2, hint: 'Visitors, sources, conversions' },
       { href: '/admin/messages', label: 'Inquiries', icon: Inbox, hint: 'Contact form messages' },
+      { href: '/admin/subscribers', label: 'Subscribers', icon: Mail, hint: 'Newsletter signups' },
     ],
   },
   {

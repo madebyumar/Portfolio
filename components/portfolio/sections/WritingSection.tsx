@@ -1,7 +1,6 @@
-'use client'
-
 import React from 'react'
 import Link from 'next/link'
+import { SplitWords } from '../shared/SplitText'
 
 export interface BlogItem {
   slug: string
@@ -42,7 +41,7 @@ export function WritingSection({ blogs }: WritingSectionProps) {
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '24px' }}>
           <span
             style={{
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: 'var(--font-mono), monospace',
               fontSize: '13px',
               color: 'var(--accent)',
             }}
@@ -51,9 +50,11 @@ export function WritingSection({ blogs }: WritingSectionProps) {
           </span>
           <h2
             data-reveal
+            className="split"
+            aria-label="Writing"
             style={{
               margin: 0,
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: 'var(--font-display), sans-serif',
               fontWeight: 800,
               fontSize: 'clamp(44px, 6vw, 84px)',
               textTransform: 'uppercase',
@@ -61,13 +62,13 @@ export function WritingSection({ blogs }: WritingSectionProps) {
               lineHeight: 1,
             }}
           >
-            Writing
+            <SplitWords text="Writing" />
           </h2>
         </div>
         <Link
           href="/blog"
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12.5px',
             borderBottom: '1px solid var(--line-40)',
             paddingBottom: '4px',
@@ -101,7 +102,7 @@ export function WritingSection({ blogs }: WritingSectionProps) {
           >
             <span
               style={{
-                fontFamily: "'IBM Plex Mono', monospace",
+                fontFamily: 'var(--font-mono), monospace',
                 fontSize: '12px',
                 color: 'inherit',
                 opacity: 0.6,
@@ -111,7 +112,7 @@ export function WritingSection({ blogs }: WritingSectionProps) {
             </span>
             <span
               style={{
-                fontFamily: "'Syne', sans-serif",
+                fontFamily: 'var(--font-display), sans-serif',
                 fontWeight: 700,
                 fontSize: '23px',
                 color: 'inherit',
@@ -121,7 +122,7 @@ export function WritingSection({ blogs }: WritingSectionProps) {
             </span>
             <span
               style={{
-                fontFamily: "'IBM Plex Mono', monospace",
+                fontFamily: 'var(--font-mono), monospace',
                 fontSize: '11.5px',
                 letterSpacing: '0.08em',
                 color: 'inherit',

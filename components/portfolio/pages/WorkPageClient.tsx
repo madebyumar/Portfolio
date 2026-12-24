@@ -2,9 +2,12 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { morphToProject } from '../shared/viewTransition'
 import { Navbar } from '../shared/Navbar'
 import { Footer } from '../shared/Footer'
 import { MediaImage } from '../shared/MediaImage'
+import { Breadcrumbs } from '../shared/Breadcrumbs'
 import type { Profile, Project } from '@/lib/data/types'
 
 interface WorkPageClientProps {
@@ -21,6 +24,7 @@ export function WorkPageClient({ projects, profile }: WorkPageClientProps) {
     return [ALL, ...Array.from(seen)]
   }, [projects])
   const [active, setActive] = React.useState(ALL)
+  const router = useRouter()
   const shown = active === ALL ? projects : projects.filter((p) => p.category === active)
 
   return (
@@ -29,6 +33,7 @@ export function WorkPageClient({ projects, profile }: WorkPageClientProps) {
 
       <main id="main-content" className="work-page">
         <header className="work-head">
+          <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Work' }]} />
           <div className="work-kicker">
             <span>SELECTED WORK</span>
             <span>{String(projects.length).padStart(2, '0')} CASE STUDIES</span>
@@ -61,7 +66,19 @@ export function WorkPageClient({ projects, profile }: WorkPageClientProps) {
         <ul className="work-grid">
           {shown.map((p, i) => (
             <li key={p.slug} className="work-card" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
-              <Link href={`/project/${encodeURIComponent(p.slug)}`}>
+              <Link
+                href={`/project/${encodeURIComponent(p.slug)}`}
+                data-tilt
+                onClick={(e) =>
+                  morphToProject(
+                    e,
+                    router,
+                    `/project/${encodeURIComponent(p.slug)}`,
+                    p.slug,
+                    e.currentTarget.querySelector<HTMLElement>('.work-card-media')
+                  )
+                }
+              >
                 <div className="work-card-media">
                   {p.img ? (
                     <MediaImage

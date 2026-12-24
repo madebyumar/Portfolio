@@ -19,8 +19,8 @@
   --admin-danger-bg: rgba(255, 80, 80, 0.1);
   --admin-radius: 8px;
   --admin-font: 'Archivo', system-ui, sans-serif;
-  --admin-display: 'Syne', system-ui, sans-serif;
-  --admin-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --admin-display: var(--font-display), 'Syne', system-ui, sans-serif;
+  --admin-mono: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace;
   --admin-sidebar: 248px;
 
   min-height: 100vh;

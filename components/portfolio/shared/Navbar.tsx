@@ -18,6 +18,39 @@ export function Navbar({
   const [clock, setClock] = useState('--:--')
   const [themeIcon, setThemeIcon] = useState('Light')
   const [menuOpen, setMenuOpen] = useState(false)
+  const pathname = usePathname()
+  const [homeSection, setHomeSection] = useState('')
+
+  // Highlight the homepage section in view.
+  useEffect(() => {
+    if (pathname !== '/') return
+    const ids = ['services', 'projects', 'skills', 'experience', 'contact']
+    const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el))
+    if (!els.length) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setHomeSection(e.target.id)
+      },
+      { rootMargin: '-45% 0px -50% 0px' }
+    )
+    els.forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [pathname])
+
+  const activeKey =
+    pathname === '/'
+      ? homeSection === 'projects'
+        ? 'work'
+        : homeSection
+      : pathname?.startsWith('/services')
+        ? 'services'
+        : pathname?.startsWith('/work') || pathname?.startsWith('/project')
+          ? 'work'
+          : pathname?.startsWith('/blog')
+            ? 'blog'
+            : ''
+  const navClass = (key: string) => `nav-link${activeKey === key ? ' is-active' : ''}`
+  const current = (key: string) => (activeKey === key ? ('page' as const) : undefined)
 
   useEffect(() => {
     function updateClock() {
@@ -66,7 +99,12 @@ export function Navbar({
       if (event.key === 'Escape') setMenuOpen(false)
     }
     window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape)
+      document.body.style.overflow = overflow
+    }
   }, [menuOpen])
 
   const handleToggleTheme = () => {
@@ -111,7 +149,7 @@ export function Navbar({
           background: 'var(--nav-bg)',
           backdropFilter: 'blur(10px)',
           borderBottom: '1px solid var(--line)',
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '12px',
           letterSpacing: '0.06em',
         }}
@@ -128,7 +166,7 @@ export function Navbar({
         >
           <span
             style={{
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: 'var(--font-display), sans-serif',
               fontWeight: 800,
               fontSize: '21px',
               letterSpacing: '-0.03em',
@@ -149,19 +187,19 @@ export function Navbar({
           }}
           className="portfolio-nav-links"
         >
-          <Link href="/services" className="nav-link">
+          <Link href="/services" className={navClass('services')} aria-current={current('services')}>
             SERVICES
           </Link>
-          <Link href="/work" className="nav-link">
+          <Link href="/work" className={navClass('work')} aria-current={current('work')}>
             WORK
           </Link>
-          <Link href="/#skills" className="nav-link">
+          <Link href="/#skills" className={navClass('skills')} aria-current={current('skills')}>
             SKILLS
           </Link>
-          <Link href="/#experience" className="nav-link">
+          <Link href="/#experience" className={navClass('experience')} aria-current={current('experience')}>
             EXPERIENCE
           </Link>
-          <Link href="/blog" className="nav-link">
+          <Link href="/blog" className={navClass('blog')} aria-current={current('blog')}>
             BLOG
           </Link>
         </div>
@@ -189,6 +227,16 @@ export function Navbar({
               {clock} {timezone}
             </span>
           </span>
+
+          <button
+            type="button"
+            className="nav-search-btn"
+            aria-label="Search the site (Ctrl+K)"
+            onClick={() => window.dispatchEvent(new Event('public:search'))}
+          >
+            <span aria-hidden="true">⌕</span>
+            <kbd>⌘K</kbd>
+          </button>
 
           <button
             id="theme-toggle"

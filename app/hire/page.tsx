@@ -7,6 +7,7 @@ import { getSiteOps } from '@/lib/site-ops'
 import { SEO_KEYWORDS } from '@/lib/seo/keywords'
 import { getSiteUrl } from '@/lib/env'
 import { breadcrumbJsonLd, hireJsonLd, jsonLdString } from '@/lib/seo/jsonld'
+import { Breadcrumbs } from '@/components/portfolio/shared/Breadcrumbs'
 
 export const revalidate = 60
 
@@ -99,6 +100,29 @@ const PROCESS = [
 
 const STACK = ['Laravel', 'PHP', 'Node.js', 'Express', 'React', 'Next.js', 'MongoDB', 'MySQL', 'PostgreSQL', 'Python', 'FastAPI / Flask', 'OpenAI API', 'LangChain', 'YOLO / OpenCV', 'n8n', 'Docker']
 
+/**
+ * Engagement packages. Add a `price` (e.g. 'From $1,500') to show it on the card;
+ * without one the card says the quote is fixed after a scoping call.
+ */
+const PACKAGES: { name: string; price?: string; fit: string; items: string[]; featured?: boolean }[] = [
+  {
+    name: 'Launch',
+    fit: 'A focused MVP, landing site or single feature',
+    items: ['Scoping call + written plan', 'Design to deployed product', 'Staging link from week one', '30 days of bug fixes'],
+  },
+  {
+    name: 'Product',
+    fit: 'A full web app, SaaS or AI-powered platform',
+    items: ['Everything in Launch', 'Admin panel, auth and roles', 'AI / automation integrations', 'Weekly demos and reports', 'Docs and handover'],
+    featured: true,
+  },
+  {
+    name: 'Care',
+    fit: 'Ongoing work on an app you already run',
+    items: ['Monthly block of hours', 'Features, fixes and upgrades', 'Performance and security work', 'Priority response'],
+  },
+]
+
 const FAQ = [
   {
     q: 'What can I hire you for?',
@@ -152,6 +176,7 @@ export default async function HirePage() {
       <Navbar name={profile?.name} timezone={profile?.timezone} ianaTimezone={profile?.ianaTimezone} />
 
       <main id="main-content" style={{ maxWidth: '960px', margin: '0 auto', padding: '140px 40px 80px' }}>
+        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Hire me' }]} />
         <p
           style={{
             fontFamily: 'var(--font-mono), monospace',
@@ -408,6 +433,36 @@ export default async function HirePage() {
           </section>
         )}
 
+        <section style={{ marginTop: '56px' }} aria-labelledby="packages">
+          <h2 id="packages" style={{
+              margin: '0 0 16px',
+              fontFamily: 'var(--font-display), sans-serif',
+              fontWeight: 800,
+              fontSize: '28px',
+              textTransform: 'uppercase',
+            }}>
+            Ways to work together
+          </h2>
+          <div className="hire-packages">
+            {PACKAGES.map((p, i) => (
+              <article key={p.name} className={`hire-package${p.featured ? ' is-featured' : ''}`} data-tilt data-reveal data-reveal-delay={i * 90}>
+                {p.featured ? <span className="hire-package-tag">MOST POPULAR</span> : null}
+                <h3>{p.name}</h3>
+                <p className="hire-package-price">{p.price || 'Fixed quote after a scoping call'}</p>
+                <p className="hire-package-fit">{p.fit}</p>
+                <ul>
+                  {p.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <Link href="/#contact" className={`case-link${p.featured ? ' is-primary' : ''}`}>
+                  START A {p.name.toUpperCase()} PROJECT →
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <section style={{ marginTop: '56px' }} aria-labelledby="faq">
           <h2 id="faq" style={{
               margin: '0 0 16px',
@@ -418,11 +473,16 @@ export default async function HirePage() {
             }}>
             Frequently asked questions
           </h2>
-          {FAQ.map((f) => (
-            <div key={f.q} style={{ padding: '18px 0', borderBottom: '1px solid var(--line)' }}>
-              <h3 style={{ margin: '0 0 8px', fontSize: '18px', fontWeight: 700 }}>{f.q}</h3>
-              <p style={{ margin: 0, fontSize: '16px', lineHeight: 1.7, color: 'var(--ink-80)' }}>{f.a}</p>
-            </div>
+          {FAQ.map((f, i) => (
+            <details key={f.q} className="faq-item" open={i === 0}>
+              <summary>
+                <h3>{f.q}</h3>
+                <span className="faq-icon" aria-hidden="true" />
+              </summary>
+              <div className="faq-body">
+                <p>{f.a}</p>
+              </div>
+            </details>
           ))}
           <p style={{ marginTop: '20px', fontSize: '15px', color: 'var(--ink-60)' }}>
             Pricing guides:{' '}

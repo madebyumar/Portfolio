@@ -11,6 +11,29 @@ interface OgCardProps {
   subtitle?: string
   /** Up to 5 short chips shown under the subtitle. */
   chips?: string[]
+  /** Optional screenshot (data URL from loadOgImage) shown on the right. */
+  image?: string
+}
+
+/**
+ * Fetches an image for a social card and returns it as a data URL, or undefined when it
+ * can't be used (missing, too big, or a format the renderer doesn't support), so the card
+ * falls back to text only instead of failing.
+ */
+export async function loadOgImage(src: string | undefined, siteUrl: string): Promise<string | undefined> {
+  if (!src) return undefined
+  try {
+    const url = new URL(src, siteUrl).toString()
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
+    if (!res.ok) return undefined
+    const type = (res.headers.get('content-type') || '').split(';')[0].trim()
+    if (!['image/png', 'image/jpeg', 'image/gif'].includes(type)) return undefined
+    const buf = Buffer.from(await res.arrayBuffer())
+    if (buf.byteLength > 4_000_000) return undefined
+    return `data:${type};base64,${buf.toString('base64')}`
+  } catch {
+    return undefined
+  }
 }
 
 function clamp(text: string, max: number): string {
@@ -18,9 +41,9 @@ function clamp(text: string, max: number): string {
 }
 
 /** Shared social-preview card so every page gets a consistent, readable PNG. */
-export function renderOgCard({ eyebrow, title, subtitle, chips = [] }: OgCardProps) {
+export function renderOgCard({ eyebrow, title, subtitle, chips = [], image }: OgCardProps) {
   const heading = clamp(title, 90)
-  const titleSize = heading.length > 60 ? 58 : 68
+  const titleSize = image ? (heading.length > 40 ? 46 : 54) : heading.length > 60 ? 58 : 68
 
   return new ImageResponse(
     (
@@ -44,16 +67,17 @@ export function renderOgCard({ eyebrow, title, subtitle, chips = [] }: OgCardPro
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24, flex: 1 }}>
           <div style={{ fontSize: titleSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1 }}>
             {heading}
           </div>
           {subtitle ? (
-            <div style={{ fontSize: 30, lineHeight: 1.35, color: '#A3A9B5' }}>{clamp(subtitle, 140)}</div>
+            <div style={{ fontSize: 30, lineHeight: 1.35, color: '#A3A9B5' }}>{clamp(subtitle, image ? 100 : 140)}</div>
           ) : null}
           {chips.length ? (
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              {chips.slice(0, 5).map((chip) => (
+              {chips.slice(0, image ? 3 : 5).map((chip) => (
                 <div
                   key={chip}
                   style={{
@@ -69,6 +93,16 @@ export function renderOgCard({ eyebrow, title, subtitle, chips = [] }: OgCardPro
                 </div>
               ))}
             </div>
+          ) : null}
+        </div>
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+            <img
+              src={image}
+              width={460}
+              height={300}
+              style={{ width: 460, height: 300, objectFit: 'cover', borderRadius: 16, border: '2px solid #2A3344' }}
+            />
           ) : null}
         </div>
 

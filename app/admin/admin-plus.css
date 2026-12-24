@@ -1279,3 +1279,19 @@ html[data-admin-theme-vt]::view-transition-old(root) {
 html[data-admin-theme-vt]::view-transition-new(root) {
   z-index: 2;
 }
+
+/* Testimonial star rating input */
+.admin-stars { display: flex; gap: 4px; }
+.admin-stars button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--admin-line, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--admin-muted, #888);
+  font-size: 18px;
+  cursor: pointer;
+  transition: color 0.15s, transform 0.15s, border-color 0.15s;
+}
+.admin-stars button:hover { transform: translateY(-1px); border-color: #f5c542; }
+.admin-stars button.is-on { color: #f5c542; border-color: rgba(245, 197, 66, 0.45); }

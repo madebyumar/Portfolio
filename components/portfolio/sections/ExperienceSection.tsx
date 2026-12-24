@@ -1,6 +1,5 @@
-'use client'
-
 import React from 'react'
+import { SplitWords } from '../shared/SplitText'
 
 export interface ExperienceItem {
   period: string
@@ -90,7 +89,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
       >
         <span
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '13px',
             color: 'var(--accent)',
           }}
@@ -99,9 +98,11 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
         </span>
         <h2
           data-reveal
+          className="split"
+          aria-label="Experience"
           style={{
             margin: 0,
-            fontFamily: "'Syne', sans-serif",
+            fontFamily: 'var(--font-display), sans-serif',
             fontWeight: 800,
             fontSize: 'clamp(44px, 6vw, 84px)',
             textTransform: 'uppercase',
@@ -109,11 +110,12 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
             lineHeight: 1,
           }}
         >
-          Experience
+          <SplitWords text="Experience" />
         </h2>
       </div>
 
-      <div id="exp-list" style={{ borderTop: '1px solid var(--line)' }}>
+      <div id="exp-list" data-scroll-line style={{ borderTop: '1px solid var(--line)', position: 'relative' }}>
+        <span className="exp-line" aria-hidden="true" />
         {items.map((exp, idx) => {
           const eraTitle = getEraTitle(exp.period)
 
@@ -142,7 +144,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                 <div
                   className="exp-era"
                   style={{
-                    fontFamily: "'Syne', sans-serif",
+                    fontFamily: 'var(--font-display), sans-serif',
                     fontWeight: 800,
                     fontSize: 'clamp(34px, 4.2vw, 68px)',
                     lineHeight: 0.95,
@@ -157,7 +159,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                 </div>
                 <div
                   style={{
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                     fontSize: '12.5px',
                     opacity: 0.6,
                     marginTop: '16px',
@@ -181,7 +183,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                 <div
                   className="exp-role-clamp"
                   style={{
-                    fontFamily: "'Syne', sans-serif",
+                    fontFamily: 'var(--font-display), sans-serif',
                     fontWeight: 800,
                     fontSize: 'clamp(22px, 2.4vw, 32px)',
                     textTransform: 'uppercase',
@@ -194,7 +196,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                 <div
                   className="exp-org"
                   style={{
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                     fontSize: '12.5px',
                     color: 'var(--accent)',
                     margin: '12px 0 14px',
@@ -239,7 +241,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                         style={{
                           padding: '5px 12px',
                           border: '1px solid currentColor',
-                          fontFamily: "'IBM Plex Mono', monospace",
+                          fontFamily: 'var(--font-mono), monospace',
                           fontSize: '11px',
                           letterSpacing: '0.08em',
                           opacity: 0.75,

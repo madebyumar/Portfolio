@@ -53,7 +53,22 @@ interface Project {
   meta_description?: string | null
   og_image?: string | null
   deleted_at?: string | null
+  gallery?: string[] | null
+  before_img?: string | null
+  video_url?: string | null
+  metrics?: { value: string; label: string }[] | null
 }
+
+/** Case-study extras live in optional columns (supabase/migrations/20261224_public_site_extras.sql). */
+const EXTRA_KEYS = ['gallery', 'before_img', 'video_url', 'metrics'] as const
+
+const parseMetrics = (v: string) =>
+  v
+    .split('\n')
+    .map((line) => line.split('|').map((part) => part.trim()))
+    .filter(([value, label]) => value && label)
+    .slice(0, 6)
+    .map(([value, label]) => ({ value, label }))
 
 type Filter = 'all' | 'published' | 'draft' | 'featured'
 
@@ -78,6 +93,10 @@ const EMPTY_FORM = {
   meta_title: '',
   meta_description: '',
   og_image: '',
+  gallery: '',
+  before_img: '',
+  video_url: '',
+  metrics: '',
 }
 
 type ProjectForm = typeof EMPTY_FORM
@@ -150,6 +169,10 @@ export default function AdminProjectsPage() {
       meta_title: p.meta_title || '',
       meta_description: p.meta_description || '',
       og_image: p.og_image || '',
+      gallery: (p.gallery || []).join('\n'),
+      before_img: p.before_img || '',
+      video_url: p.video_url || '',
+      metrics: (p.metrics || []).map((m) => `${m.value} | ${m.label}`).join('\n'),
     })
   }
 
@@ -208,6 +231,20 @@ export default function AdminProjectsPage() {
       display_order: Number(form.display_order) || 0,
       is_featured: form.is_featured,
       is_published: form.is_published,
+    }
+
+    // Optional columns: only sent when used, or when the row already has them (column exists),
+    // so saving keeps working before the migration is applied.
+    const extras: Record<string, unknown> = {
+      gallery: splitList(form.gallery, '\n'),
+      before_img: form.before_img.trim() || null,
+      video_url: form.video_url.trim() || null,
+      metrics: parseMetrics(form.metrics),
+    }
+    for (const key of EXTRA_KEYS) {
+      const value = extras[key]
+      const used = Array.isArray(value) ? value.length > 0 : Boolean(value)
+      if (used || (editing && key in editing)) Object.assign(payload, { [key]: value })
     }
 
     const { error } = editing
@@ -579,6 +616,29 @@ export default function AdminProjectsPage() {
           </AdminField>
           <AdminField label="GitHub URL">
             <input className="admin-input" placeholder="https://github.com/…" value={form.github_url} onChange={(e) => patch({ github_url: e.target.value })} />
+          </AdminField>
+        </div>
+
+        <div className="admin-form-divider">Case study extras</div>
+        <div className="admin-form-grid">
+          <AdminField label="Results" className="admin-col-span" hint="One per line: value | label, e.g. 3× | faster checkout. Counts up on the page.">
+            <textarea className="admin-textarea" style={{ minHeight: 80 }} value={form.metrics} onChange={(e) => patch({ metrics: e.target.value })} placeholder={'94% | detection accuracy' + '\n' + '0.4s | per frame'} />
+          </AdminField>
+          <AdminField label="Gallery" className="admin-col-span" hint="One image URL per line. Use the picker to add from the media library.">
+            <textarea className="admin-textarea" style={{ minHeight: 80 }} value={form.gallery} onChange={(e) => patch({ gallery: e.target.value })} placeholder="https://…/screen-1.png" />
+            <div style={{ marginTop: 8 }}>
+              <AdminImageInput
+                value=""
+                onChange={(url) => url && patch({ gallery: [form.gallery.trim(), url].filter(Boolean).join('\n') })}
+                placeholder="Add an image to the gallery…"
+              />
+            </div>
+          </AdminField>
+          <AdminField label="“Before” image" className="admin-col-span" hint="Optional. With it, the page shows a before/after slider against the main image.">
+            <AdminImageInput value={form.before_img} onChange={(url) => patch({ before_img: url })} />
+          </AdminField>
+          <AdminField label="Demo video URL" className="admin-col-span" hint="YouTube, Vimeo or a direct .mp4 link">
+            <input className="admin-input" placeholder="https://youtu.be/…" value={form.video_url} onChange={(e) => patch({ video_url: e.target.value })} />
           </AdminField>
         </div>
 

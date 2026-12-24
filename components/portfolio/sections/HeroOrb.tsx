@@ -162,7 +162,15 @@ export function HeroOrb() {
       if (!reducedMotion.matches) raf = requestAnimationFrame(loop)
     }
 
-    raf = requestAnimationFrame(loop)
+    // Start drawing once the page is idle so the orb never competes with first paint and hydration.
+    const idleWin = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    const start = () => {
+      raf = requestAnimationFrame(loop)
+    }
+    const idleId = idleWin.requestIdleCallback ? idleWin.requestIdleCallback(start, { timeout: 1500 }) : window.setTimeout(start, 600)
     const onMotionChange = () => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(loop)
@@ -170,6 +178,8 @@ export function HeroOrb() {
     reducedMotion.addEventListener('change', onMotionChange)
 
     return () => {
+      if (idleWin.cancelIdleCallback) idleWin.cancelIdleCallback(idleId)
+      else window.clearTimeout(idleId)
       cancelAnimationFrame(raf)
       reducedMotion.removeEventListener('change', onMotionChange)
       window.removeEventListener('pointermove', onPointerMove)

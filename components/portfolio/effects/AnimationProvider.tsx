@@ -2,10 +2,35 @@
 
 import React, { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { setupInteractions } from './interactions'
+import { ScrollTopRing } from './ScrollTopRing'
+
+const PublicPalette = dynamic(() => import('./PublicPalette').then((m) => m.PublicPalette), { ssr: false })
 
 export function AnimationProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const firstPath = useRef(pathname)
+  const isAdmin = Boolean(pathname?.startsWith('/admin'))
+
+  useEffect(() => {
+    if (isAdmin) return
+    // Wait for an idle moment so these listeners never add to hydration / first-input work.
+    let cleanup: (() => void) | undefined
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    const start = () => {
+      cleanup = setupInteractions()
+    }
+    const id = win.requestIdleCallback ? win.requestIdleCallback(start, { timeout: 2000 }) : window.setTimeout(start, 800)
+    return () => {
+      if (win.cancelIdleCallback) win.cancelIdleCallback(id)
+      else window.clearTimeout(id)
+      cleanup?.()
+    }
+  }, [isAdmin])
 
   // Soft fade between public pages; skipped on the first load so LCP is never delayed.
   useEffect(() => {
@@ -67,9 +92,15 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
     observeReveals()
     checkViewport()
 
+    // Batch DOM-change checks to one per frame; each check measures every pending reveal.
+    let mutFrame = 0
     const mutObs = new MutationObserver(() => {
-      observeReveals()
-      checkViewport()
+      if (mutFrame) return
+      mutFrame = requestAnimationFrame(() => {
+        mutFrame = 0
+        observeReveals()
+        checkViewport()
+      })
     })
     mutObs.observe(document.body, { childList: true, subtree: true })
 
@@ -141,6 +172,7 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
     return () => {
       io.disconnect()
       mutObs.disconnect()
+      if (mutFrame) cancelAnimationFrame(mutFrame)
       window.removeEventListener('pointermove', handlePointerMove)
       if (magRaf) cancelAnimationFrame(magRaf)
       if (talk) {
@@ -153,5 +185,12 @@ export function AnimationProvider({ children }: { children: React.ReactNode }) {
     }
   }, [pathname])
 
-  return <>{children}</>
+  if (isAdmin) return <>{children}</>
+  return (
+    <>
+      {children}
+      <ScrollTopRing />
+      <PublicPalette />
+    </>
+  )
 }

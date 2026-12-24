@@ -12,6 +12,8 @@ interface HeroProps {
   email?: string
   github?: string
   linkedin?: string
+  /** Optional availability line from admin settings, shown as a live badge. */
+  availability?: string
 }
 
 export function Hero({
@@ -22,6 +24,7 @@ export function Hero({
   email = 'contact@umarshoaib.com',
   github = 'https://github.com/madebyumar',
   linkedin = 'https://www.linkedin.com/in/umar-shoaib20',
+  availability,
 }: HeroProps) {
   const parts = name.trim().split(' ')
   const firstName = parts[0] || 'Umar'
@@ -46,6 +49,14 @@ export function Hero({
       <HeroOrb />
 
       <div style={{ position: 'relative', zIndex: 2, maxWidth: '1300px' }}>
+        {availability ? (
+          <a href="#contact" className="hero-availability" data-hero-in="1">
+            <span className="hero-availability-dot" aria-hidden="true" />
+            {availability}
+            <span aria-hidden="true">→</span>
+          </a>
+        ) : null}
+
         {/* Role badge */}
         <div
           data-hero-in="1"
@@ -53,7 +64,7 @@ export function Hero({
             display: 'flex',
             alignItems: 'center',
             gap: '16px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12.5px',
             letterSpacing: '0.1em',
             color: 'var(--ink-65)',
@@ -78,7 +89,7 @@ export function Hero({
           data-hero-in="2"
           style={{
             margin: 0,
-            fontFamily: "'Syne', sans-serif",
+            fontFamily: 'var(--font-display), sans-serif',
             fontWeight: 800,
             fontSize: 'clamp(80px, 13.5vw, 185px)',
             lineHeight: 0.88,
@@ -127,7 +138,7 @@ export function Hero({
             style={{
               display: 'flex',
               gap: '26px',
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: 'var(--font-mono), monospace',
               fontSize: '13px',
             }}
           >

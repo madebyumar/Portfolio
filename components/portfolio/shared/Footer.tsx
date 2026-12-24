@@ -71,7 +71,7 @@ export function Footer({
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <span
               style={{
-                fontFamily: "'Syne', sans-serif",
+                fontFamily: 'var(--font-display), sans-serif',
                 fontWeight: 800,
                 fontSize: '32px',
                 letterSpacing: '-0.03em',
@@ -98,7 +98,7 @@ export function Footer({
           <span
             id="footer-status"
             style={{
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: 'var(--font-mono), monospace',
               fontSize: '11.5px',
               letterSpacing: '0.1em',
               color: 'var(--accent)',
@@ -114,7 +114,7 @@ export function Footer({
             display: 'flex',
             flexDirection: 'column',
             gap: '13px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12px',
             letterSpacing: '0.06em',
           }}
@@ -132,7 +132,7 @@ export function Footer({
             display: 'flex',
             flexDirection: 'column',
             gap: '13px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12px',
             letterSpacing: '0.06em',
           }}
@@ -172,7 +172,7 @@ export function Footer({
             display: 'flex',
             flexDirection: 'column',
             gap: '13px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12px',
             letterSpacing: '0.06em',
           }}
@@ -221,7 +221,7 @@ export function Footer({
             display: 'flex',
             flexDirection: 'column',
             gap: '13px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12px',
             letterSpacing: '0.06em',
           }}
@@ -252,7 +252,7 @@ export function Footer({
           flexWrap: 'wrap',
           gap: '14px',
           padding: '22px 40px',
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '11.5px',
           color: 'var(--ink-60)',
           letterSpacing: '0.08em',
@@ -268,7 +268,7 @@ export function Footer({
             background: 'none',
             border: '1px solid var(--line-25)',
             color: 'var(--ink-60)',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '11.5px',
             letterSpacing: '0.08em',
             padding: '9px 18px',

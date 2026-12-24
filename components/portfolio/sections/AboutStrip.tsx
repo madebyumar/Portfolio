@@ -1,5 +1,3 @@
-'use client'
-
 import React from 'react'
 import Image from 'next/image'
 
@@ -70,12 +68,7 @@ export function AboutStrip({
               transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
               cursor: 'pointer',
             }}
-            onMouseOver={(e) => {
-              e.currentTarget.style.transform = 'translate(-4px, -4px)'
-            }}
-            onMouseOut={(e) => {
-              e.currentTarget.style.transform = 'none'
-            }}
+            className="about-photo"
           />
           <span
             style={{
@@ -85,7 +78,7 @@ export function AboutStrip({
               padding: '4px 10px',
               background: 'var(--accent)',
               color: 'var(--accent-ink)',
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: 'var(--font-mono), monospace',
               fontSize: '10px',
               letterSpacing: '0.1em',
               fontWeight: 600,
@@ -99,7 +92,7 @@ export function AboutStrip({
         <div>
           <div
             style={{
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: 'var(--font-display), sans-serif',
               fontWeight: 700,
               fontSize: '22px',
               marginBottom: '10px',
@@ -123,7 +116,7 @@ export function AboutStrip({
         {/* Status / Location */}
         <div
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '11.5px',
             letterSpacing: '0.1em',
             color: 'var(--ink-55)',

@@ -60,7 +60,7 @@ export function SplashScreen() {
     >
       <div
         style={{
-          fontFamily: "'Syne', sans-serif",
+          fontFamily: 'var(--font-display), sans-serif',
           fontWeight: 800,
           fontSize: 'clamp(44px, 8vw, 110px)',
           lineHeight: 0.95,
@@ -105,7 +105,7 @@ export function SplashScreen() {
       <div
         id="splash-label"
         style={{
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '12px',
           letterSpacing: '0.14em',
           color: 'var(--ink-55, rgba(242,240,232,0.55))',

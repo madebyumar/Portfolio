@@ -9,7 +9,9 @@ import {
   getLiveServices,
   blogCards,
 } from '@/lib/data/portfolio'
-import { getSiteOps } from '@/lib/site-ops'
+import { getSiteOps, parseClients } from '@/lib/site-ops'
+import { ClientsRow } from '@/components/portfolio/sections/ClientsRow'
+import { ProcessSection } from '@/components/portfolio/sections/ProcessSection'
 import { Navbar } from '@/components/portfolio/shared/Navbar'
 import { Hero } from '@/components/portfolio/sections/Hero'
 import { StatsStrip } from '@/components/portfolio/sections/StatsStrip'
@@ -76,7 +78,9 @@ export default async function HomePage() {
           email={liveProfile?.email}
           github={liveProfile?.github}
           linkedin={liveProfile?.linkedin}
+          availability={siteOps.availability}
         />
+        <ClientsRow clients={parseClients(siteOps.clients)} />
         <StatsStrip stats={liveProfile?.stats} />
         <AboutStrip
           headline={liveProfile?.headline}
@@ -89,6 +93,7 @@ export default async function HomePage() {
         <SelectedWork projects={liveProjects || []} />
         <CapabilitiesSection skills={liveSkills || undefined} />
         <ExperienceSection experiences={liveExperiences || undefined} />
+        <ProcessSection />
         <TestimonialsSection testimonials={liveTestimonials || undefined} />
         <WritingSection blogs={blogCards(liveBlogs)} />
         <SeoHireStrip />

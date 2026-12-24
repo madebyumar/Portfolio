@@ -8,6 +8,29 @@ export interface SiteOps {
   bookingUrl: string
   analyticsRetentionDays: number
   cvUrl: string
+  /** Short line shown as a badge in the hero, e.g. "Booking projects from February". Empty hides it. */
+  availability: string
+  /** One client per line: "Name" or "Name | https://logo-url". */
+  clients: string
+}
+
+export interface ClientLogo {
+  name: string
+  logo?: string
+}
+
+/** Parses the admin "clients" textarea into names and optional logo URLs. */
+export function parseClients(value: string): ClientLogo[] {
+  return value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 24)
+    .map((line) => {
+      const [name, logo] = line.split('|').map((part) => part.trim())
+      return { name, logo: logo && /^https?:\/\//.test(logo) ? logo : undefined }
+    })
+    .filter((c) => c.name)
 }
 
 export const DEFAULT_SITE_OPS: SiteOps = {
@@ -17,6 +40,8 @@ export const DEFAULT_SITE_OPS: SiteOps = {
   bookingUrl: '',
   analyticsRetentionDays: 90,
   cvUrl: '',
+  availability: '',
+  clients: '',
 }
 
 export function asSiteOps(value: unknown): SiteOps {
@@ -32,6 +57,8 @@ export function asSiteOps(value: unknown): SiteOps {
       Math.max(7, Number(raw.analyticsRetentionDays) || DEFAULT_SITE_OPS.analyticsRetentionDays)
     ),
     cvUrl: typeof raw.cvUrl === 'string' ? raw.cvUrl.trim() : '',
+    availability: typeof raw.availability === 'string' ? raw.availability.trim().slice(0, 80) : '',
+    clients: typeof raw.clients === 'string' ? raw.clients.slice(0, 4000) : '',
   }
 }
 

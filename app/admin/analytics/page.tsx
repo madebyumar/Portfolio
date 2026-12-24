@@ -17,6 +17,7 @@ import {
   Timer,
   Trash2,
   Users,
+  ThumbsUp,
 } from 'lucide-react'
 import { AdminBadge, AdminBarRow, AdminButton, AdminCard, AdminEmpty, AdminPageHeader, AdminSkeleton, CountUp } from '@/components/admin/ui'
 import { AdminTabs, AdminToolbar, matchesQuery } from '@/components/admin/kit'
@@ -50,6 +51,7 @@ interface EventRow {
   path: string | null
   session_id: string | null
   created_at: string
+  meta?: Record<string, unknown> | null
 }
 
 interface HeatRow {
@@ -338,7 +340,7 @@ export default function AdminAnalyticsPage() {
         .limit(5000),
       supabase
         .from('analytics_events')
-        .select('id, event_name, path, session_id, created_at')
+        .select('id, event_name, path, session_id, created_at, meta')
         .gte('created_at', s)
         .lte('created_at', e)
         .order('created_at', { ascending: false })
@@ -444,7 +446,23 @@ export default function AdminAnalyticsPage() {
     [filtered]
   )
   const byCountryCode = useMemo(() => aggregate(filtered, (v) => v.country_code || ''), [filtered])
-  const conversions = useMemo(() => aggregate(events, (e) => e.event_name), [events])
+  const conversions = useMemo(
+    () => aggregate(events.filter((e) => e.event_name !== 'post_feedback'), (e) => e.event_name),
+    [events]
+  )
+  // "Was this helpful?" votes per article.
+  const feedback = useMemo(() => {
+    const map = new Map<string, { slug: string; up: number; down: number }>()
+    for (const e of events) {
+      if (e.event_name !== 'post_feedback') continue
+      const slug = typeof e.meta?.slug === 'string' ? e.meta.slug : e.path || 'unknown'
+      const row = map.get(slug) || { slug, up: 0, down: 0 }
+      if (e.meta?.vote === 'down') row.down += 1
+      else row.up += 1
+      map.set(slug, row)
+    }
+    return Array.from(map.values()).sort((a, b) => b.up + b.down - (a.up + a.down))
+  }, [events])
   const heatByPath = useMemo(() => aggregate(heats, (h) => h.path), [heats])
 
   const activeList = lists[breakdown]
@@ -662,6 +680,26 @@ export default function AdminAnalyticsPage() {
               ))}
             </AdminCard>
           </div>
+
+          {feedback.length > 0 && (
+            <AdminCard title="Article feedback" icon={<ThumbsUp size={15} />}>
+              {feedback.slice(0, 10).map((f) => {
+                const total = f.up + f.down
+                const pct = Math.round((f.up / total) * 100)
+                return (
+                  <div key={f.slug} className="admin-bar-row" style={{ gap: 12 }}>
+                    <a className="admin-bar-label" style={{ margin: 0, flex: 1 }} href={`/blog/${f.slug}`} target="_blank" rel="noreferrer">
+                      {f.slug}
+                    </a>
+                    <AdminBadge tone={pct >= 70 ? 'ok' : pct >= 40 ? 'warn' : 'danger'}>{pct}% helpful</AdminBadge>
+                    <span className="admin-bar-count">
+                      👍 {f.up} · 👎 {f.down}
+                    </span>
+                  </div>
+                )
+              })}
+            </AdminCard>
+          )}
 
           <AdminCard title="Visitor activity" icon={<MapPin size={15} />}>
             <AdminToolbar

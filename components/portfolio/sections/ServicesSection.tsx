@@ -1,6 +1,5 @@
-'use client'
-
 import React from 'react'
+import { SplitWords } from '../shared/SplitText'
 
 export interface ServiceItem {
   num: string
@@ -74,7 +73,7 @@ export function ServicesSection({ services }: ServicesSectionProps) {
       >
         <span
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '13px',
             color: 'var(--accent)',
           }}
@@ -83,9 +82,11 @@ export function ServicesSection({ services }: ServicesSectionProps) {
         </span>
         <h2
           data-reveal
+          className="split"
+          aria-label="What I do"
           style={{
             margin: 0,
-            fontFamily: "'Syne', sans-serif",
+            fontFamily: 'var(--font-display), sans-serif',
             fontWeight: 800,
             fontSize: 'clamp(44px, 6vw, 84px)',
             textTransform: 'uppercase',
@@ -93,7 +94,7 @@ export function ServicesSection({ services }: ServicesSectionProps) {
             lineHeight: 1,
           }}
         >
-          What I do
+          <SplitWords text="What I do" />
         </h2>
       </div>
 
@@ -133,7 +134,7 @@ export function ServicesSection({ services }: ServicesSectionProps) {
             >
               <span
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: 'var(--font-mono), monospace',
                   fontSize: '13px',
                   opacity: 0.55,
                 }}
@@ -142,7 +143,7 @@ export function ServicesSection({ services }: ServicesSectionProps) {
               </span>
               <span
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: 'var(--font-mono), monospace',
                   fontSize: '11px',
                   letterSpacing: '0.08em',
                   opacity: 0.55,
@@ -155,7 +156,7 @@ export function ServicesSection({ services }: ServicesSectionProps) {
             <h3
               style={{
                 margin: '0 0 16px',
-                fontFamily: "'Syne', sans-serif",
+                fontFamily: 'var(--font-display), sans-serif',
                 fontWeight: 800,
                 fontSize: '24px',
                 letterSpacing: '-0.01em',

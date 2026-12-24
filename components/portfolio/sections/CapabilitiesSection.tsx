@@ -1,6 +1,5 @@
-'use client'
-
 import React from 'react'
+import { SplitWords } from '../shared/SplitText'
 
 export interface SkillCategory {
   category: string
@@ -41,6 +40,9 @@ const DEFAULT_SKILLS: SkillCategory[] = [
 
 export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
   const items = skills && skills.length > 0 ? skills : DEFAULT_SKILLS
+  const techs = Array.from(
+    new Set(items.flatMap((s) => String(s.name || '').split(/[,·|/]/).map((t) => t.trim())).filter((t) => t && t.length < 28))
+  ).slice(0, 30)
 
   return (
     <section
@@ -61,7 +63,7 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
       >
         <span
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '13px',
             color: 'var(--accent)',
           }}
@@ -70,9 +72,11 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
         </span>
         <h2
           data-reveal
+          className="split"
+          aria-label="Capabilities"
           style={{
             margin: 0,
-            fontFamily: "'Syne', sans-serif",
+            fontFamily: 'var(--font-display), sans-serif',
             fontWeight: 800,
             fontSize: 'clamp(44px, 6vw, 84px)',
             textTransform: 'uppercase',
@@ -80,7 +84,7 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
             lineHeight: 1,
           }}
         >
-          Capabilities
+          <SplitWords text="Capabilities" />
         </h2>
       </div>
 
@@ -112,7 +116,7 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
             >
               <span
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: 'var(--font-mono), monospace',
                   fontSize: '13px',
                   color: 'var(--ink-45)',
                 }}
@@ -121,7 +125,7 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
               </span>
               <span
                 style={{
-                  fontFamily: "'Syne', sans-serif",
+                  fontFamily: 'var(--font-display), sans-serif',
                   fontWeight: 800,
                   fontSize: 'clamp(20px, 2.2vw, 32px)',
                   textTransform: 'uppercase',
@@ -133,7 +137,7 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
               </span>
               <span
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: 'var(--font-mono), monospace',
                   fontSize: '13.5px',
                   lineHeight: 2,
                   color: 'var(--ink-65)',
@@ -145,6 +149,20 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
           )
         })}
       </div>
+
+      {techs.length > 0 && (
+        <div className="tech-marquee">
+          <div className="tech-marquee-track">
+            {[0, 1].map((copy) => (
+              <ul key={copy} aria-hidden={copy === 1}>
+                {techs.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

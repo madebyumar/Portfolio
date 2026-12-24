@@ -1,6 +1,6 @@
-'use client'
-
 import React from 'react'
+import { SplitWords } from '../shared/SplitText'
+import { TestimonialCarousel } from './TestimonialCarousel'
 
 export interface TestimonialItem {
   id?: string
@@ -10,6 +10,8 @@ export interface TestimonialItem {
   company?: string
   initials?: string
   is_featured?: boolean
+  photo_url?: string | null
+  rating?: number | null
 }
 
 interface TestimonialsSectionProps {
@@ -48,8 +50,8 @@ const DEFAULT_TESTIMONIALS: TestimonialItem[] = [
 
 export function TestimonialsSection({ testimonials }: TestimonialsSectionProps) {
   const items = testimonials && testimonials.length > 0 ? testimonials : DEFAULT_TESTIMONIALS
-  const feat = items.find((t) => t.is_featured) || items[0]
-  const rest = items.filter((t) => t !== feat).slice(0, 2)
+  // Featured quote leads the carousel.
+  const sorted = [...items].sort((a, b) => Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)))
 
   return (
     <section
@@ -70,7 +72,7 @@ export function TestimonialsSection({ testimonials }: TestimonialsSectionProps) 
       >
         <span
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '13px',
             color: 'var(--accent)',
           }}
@@ -79,9 +81,11 @@ export function TestimonialsSection({ testimonials }: TestimonialsSectionProps) 
         </span>
         <h2
           data-reveal
+          className="split"
+          aria-label="Client words"
           style={{
             margin: 0,
-            fontFamily: "'Syne', sans-serif",
+            fontFamily: 'var(--font-display), sans-serif',
             fontWeight: 800,
             fontSize: 'clamp(44px, 6vw, 84px)',
             textTransform: 'uppercase',
@@ -89,13 +93,13 @@ export function TestimonialsSection({ testimonials }: TestimonialsSectionProps) 
             lineHeight: 1,
           }}
         >
-          Client words
+          <SplitWords text="Client words" />
         </h2>
       </div>
       <p
         style={{
           margin: '0 0 60px',
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '12.5px',
           color: 'var(--ink-55)',
           letterSpacing: '0.06em',
@@ -104,191 +108,7 @@ export function TestimonialsSection({ testimonials }: TestimonialsSectionProps) 
         FREELANCE PROJECTS · DELIVERED INDEPENDENTLY, WORLDWIDE
       </p>
 
-      <div
-        id="quotes-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1.5fr 1fr',
-          borderTop: '1px solid var(--line)',
-          borderLeft: '1px solid var(--line)',
-        }}
-        className="quotes-grid-responsive"
-      >
-        {/* Featured Review */}
-        <div
-          data-reveal
-          style={{
-            gridRow: 'span 2',
-            padding: '56px 48px',
-            borderRight: '1px solid var(--line)',
-            borderBottom: '1px solid var(--line)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '32px',
-            background: 'var(--card)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-            }}
-          >
-            <span
-              style={{
-                fontFamily: "'Syne', sans-serif",
-                fontWeight: 800,
-                fontSize: '96px',
-                lineHeight: 0.4,
-                color: 'var(--accent)',
-              }}
-            >
-              &ldquo;
-            </span>
-            <span
-              style={{
-                fontFamily: "'IBM Plex Mono', monospace",
-                fontSize: '11px',
-                letterSpacing: '0.12em',
-                color: 'var(--ink-45)',
-              }}
-            >
-              FEATURED
-            </span>
-          </div>
-
-          <div
-            style={{
-              fontFamily: "'Syne', sans-serif",
-              fontWeight: 700,
-              fontSize: 'clamp(20px, 2vw, 27px)',
-              lineHeight: 1.45,
-              flex: 1,
-              color: 'var(--ink)',
-            }}
-          >
-            {feat.quote}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span
-              style={{
-                width: '52px',
-                height: '52px',
-                background: 'var(--accent)',
-                color: 'var(--accent-ink)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: "'Syne', sans-serif",
-                fontWeight: 800,
-                fontSize: '18px',
-              }}
-            >
-              {feat.initials || 'CL'}
-            </span>
-            <span>
-              <span
-                style={{
-                  display: 'block',
-                  fontFamily: "'Syne', sans-serif",
-                  fontWeight: 700,
-                  fontSize: '17px',
-                  color: 'var(--ink)',
-                }}
-              >
-                {feat.author}
-              </span>
-              <span
-                style={{
-                  display: 'block',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: '11.5px',
-                  color: 'var(--ink-55)',
-                  marginTop: '5px',
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                }}
-              >
-                {feat.role_title} {feat.company ? `· ${feat.company}` : ''}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        {/* Secondary Reviews */}
-        {rest.map((item, idx) => (
-          <div
-            key={idx}
-            data-reveal
-            data-hover-bg
-            style={{
-              padding: '36px 34px',
-              borderRight: '1px solid var(--line)',
-              borderBottom: '1px solid var(--line)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '20px',
-              cursor: 'default',
-            }}
-          >
-            <div
-              style={{
-                fontSize: '14.5px',
-                lineHeight: 1.7,
-                opacity: 0.82,
-                flex: 1,
-              }}
-            >
-              &ldquo;{item.quote}&rdquo;
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '13px' }}>
-              <span
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  border: '1px solid currentColor',
-                  opacity: 0.72,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: "'Syne', sans-serif",
-                  fontWeight: 800,
-                  fontSize: '14px',
-                }}
-              >
-                {item.initials || 'CL'}
-              </span>
-              <span>
-                <span
-                  style={{
-                    display: 'block',
-                    fontFamily: "'Syne', sans-serif",
-                    fontWeight: 700,
-                    fontSize: '15px',
-                  }}
-                >
-                  {item.author}
-                </span>
-                <span
-                  style={{
-                    display: 'block',
-                    fontFamily: "'IBM Plex Mono', monospace",
-                    fontSize: '11px',
-                    opacity: 0.6,
-                    marginTop: '4px',
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {item.role_title} {item.company ? `· ${item.company}` : ''}
-                </span>
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
+      <TestimonialCarousel items={sorted} />
     </section>
   )
 }

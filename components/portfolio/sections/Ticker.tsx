@@ -184,7 +184,7 @@ export function Ticker() {
         style={{
           display: 'flex',
           width: 'max-content',
-          fontFamily: "'Syne', sans-serif",
+          fontFamily: 'var(--font-display), sans-serif',
           fontWeight: 700,
           fontSize: '20px',
           textTransform: 'uppercase',

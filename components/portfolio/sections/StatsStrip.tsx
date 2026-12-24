@@ -1,5 +1,3 @@
-'use client'
-
 import React from 'react'
 
 interface StatItem {
@@ -42,8 +40,9 @@ export function StatsStrip({ stats }: StatsStripProps) {
           }}
         >
           <div
+            data-count
             style={{
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: 'var(--font-display), sans-serif',
               fontWeight: 800,
               fontSize: '56px',
               lineHeight: 1,
@@ -54,7 +53,7 @@ export function StatsStrip({ stats }: StatsStripProps) {
           </div>
           <div
             style={{
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: 'var(--font-mono), monospace',
               fontSize: '12px',
               letterSpacing: '0.1em',
               color: 'var(--ink-55)',

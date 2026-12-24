@@ -9,6 +9,7 @@ import { socialLink } from '../socialLinks'
 import { extractToc, renderMarkdown } from '@/lib/markdown'
 import type { BlogPost, Profile } from '@/lib/data/types'
 import { serviceCtaForPost } from '@/lib/blog-service-match'
+import { FloatingToc, HelpfulVote, NewsletterForm, ReadingTimeLeft, ShareButtons, highlightCode } from './ArticleExtras'
 
 interface BlogArticleClientProps {
   post: BlogPost
@@ -37,6 +38,12 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
   const authorName = profile?.name || 'Umar Shoaib'
   const cta = serviceCtaForPost(post.slug)
   const bodyRef = React.useRef<HTMLDivElement>(null)
+  const minutes = React.useMemo(() => {
+    const fromLabel = Number.parseInt(post.read_time || '', 10)
+    if (Number.isFinite(fromLabel) && fromLabel > 0) return fromLabel
+    const words = (post.content || post.excerpt || '').split(/\s+/).filter(Boolean).length
+    return Math.max(1, Math.round(words / 220))
+  }, [post.read_time, post.content, post.excerpt])
 
   // Progressive enhancements on the rendered markdown: # links on headings, copy buttons on code.
   React.useEffect(() => {
@@ -69,6 +76,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
       })
       wrap.appendChild(btn)
     })
+    void highlightCode(body)
   }, [post.content])
 
   return (
@@ -235,6 +243,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
 
         <div
           ref={bodyRef}
+          id="article-body"
           className="article-body"
           style={{
             fontSize: '16.5px',
@@ -245,6 +254,9 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
             __html: renderMarkdown(post.content || post.excerpt || ''),
           }}
         />
+
+        <ShareButtons title={post.title} path={`/blog/${post.slug}`} />
+        <HelpfulVote slug={post.slug} />
 
         <aside
           aria-label={`Hire me for ${cta.name}`}
@@ -309,6 +321,14 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
               </Link>
             </p>
           </div>
+        </section>
+
+        <section className="article-newsletter" aria-label="Newsletter">
+          <div>
+            <h2>Enjoyed this?</h2>
+            <p>Get the next article by email. No spam, unsubscribe any time.</p>
+          </div>
+          <NewsletterForm source={`post:${post.slug}`} />
         </section>
 
         {related.length > 0 && (
@@ -380,6 +400,8 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
           </Link>
         </div>
       </article>
+      <ReadingTimeLeft bodyId="article-body" totalMinutes={minutes} />
+      {toc.length >= 3 && <FloatingToc items={toc} bodyId="article-body" />}
 
       <Footer
         name={profile?.name}

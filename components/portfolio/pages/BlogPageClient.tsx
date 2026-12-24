@@ -4,6 +4,8 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { MediaImage } from '../shared/MediaImage'
+import { Breadcrumbs } from '../shared/Breadcrumbs'
+import { NewsletterForm } from './ArticleExtras'
 import { Navbar } from '../shared/Navbar'
 import { Footer } from '../shared/Footer'
 import type { BlogPost, Profile } from '@/lib/data/types'
@@ -51,6 +53,7 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
         style={{ maxWidth: '1300px', margin: '0 auto', padding: '150px 40px 120px', boxSizing: 'border-box' }}
       >
         <div style={{ marginBottom: '60px' }}>
+          <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Blog' }]} />
           <div
             style={{
               display: 'flex',
@@ -168,7 +171,7 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
         </div>
 
         {featured && (
-          <Link href={`/blog/${encodeURIComponent(featured.slug)}`} className="blog-featured">
+          <Link href={`/blog/${encodeURIComponent(featured.slug)}`} className="blog-featured" data-tilt>
             {featured.img && (
               <div className="blog-featured-media">
                 <MediaImage
@@ -308,11 +311,11 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
         <aside className="blog-subscribe" aria-label="Subscribe">
           <div>
             <h2>Get new articles</h2>
-            <p>Follow the RSS feed in any reader to get each new post as it goes live.</p>
+            <p>
+              One email when a new post goes live, or follow the <a href="/rss.xml">RSS feed</a>.
+            </p>
           </div>
-          <a href="/rss.xml" className="case-link is-primary">
-            SUBSCRIBE VIA RSS ↗
-          </a>
+          <NewsletterForm source="blog-index" />
         </aside>
       </main>
 

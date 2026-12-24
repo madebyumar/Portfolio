@@ -36,6 +36,14 @@ export interface Project {
   is_featured?: boolean
   liveUrl?: string
   githubUrl?: string
+  /** Extra screenshots for the case-study gallery. */
+  gallery?: string[]
+  /** "Before" screenshot; with img it drives a before/after slider. */
+  beforeImg?: string
+  /** YouTube, Vimeo or direct video link for a demo. */
+  videoUrl?: string
+  /** Headline results, e.g. { value: '3×', label: 'faster checkout' }. */
+  metrics?: { value: string; label: string }[]
   metaTitle?: string
   metaDescription?: string
   ogImage?: string

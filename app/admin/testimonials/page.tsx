@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminImageInput } from '@/components/admin/media-picker'
 import { adminToast } from '@/components/admin/feedback'
 import { MessageSquareQuote, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { AdminButton, AdminChip, AdminEmpty, AdminField, AdminPageHeader, AdminSkeleton } from '@/components/admin/ui'
@@ -28,9 +29,11 @@ interface TestimonialItem {
   initials: string | null
   is_featured: boolean
   display_order: number
+  photo_url?: string | null
+  rating?: number | null
 }
 
-const EMPTY_FORM = { quote: '', author: '', role_title: '', company: '', initials: '', is_featured: false, display_order: 1 }
+const EMPTY_FORM = { quote: '', author: '', role_title: '', company: '', initials: '', is_featured: false, display_order: 1, photo_url: '', rating: 0 }
 
 const autoInitials = (name: string) =>
   name
@@ -82,6 +85,8 @@ export default function AdminTestimonialsPage() {
       initials: t.initials || '',
       is_featured: t.is_featured,
       display_order: t.display_order,
+      photo_url: t.photo_url || '',
+      rating: t.rating || 0,
     })
   }
 
@@ -97,6 +102,11 @@ export default function AdminTestimonialsPage() {
       is_featured: form.is_featured,
       display_order: form.display_order,
     }
+    // photo_url / rating are optional columns (20261224 migration): only sent when used or already present.
+    const photo = form.photo_url.trim() || null
+    const rating = form.rating >= 1 && form.rating <= 5 ? form.rating : null
+    if (photo || (editing && 'photo_url' in editing)) Object.assign(payload, { photo_url: photo })
+    if (rating || (editing && 'rating' in editing)) Object.assign(payload, { rating })
     const { error } = editing
       ? await supabase.from('testimonials').update(payload).eq('id', editing.id)
       : await supabase.from('testimonials').insert([payload])
@@ -257,6 +267,26 @@ export default function AdminTestimonialsPage() {
           </AdminField>
           <AdminField label="Company / location">
             <input className="admin-input" placeholder="London" value={form.company} onChange={(e) => patch({ company: e.target.value })} />
+          </AdminField>
+          <AdminField label="Client photo" className="admin-col-span" hint="Optional. Shown in a circle instead of the initials.">
+            <AdminImageInput value={form.photo_url} onChange={(url) => patch({ photo_url: url })} />
+          </AdminField>
+          <AdminField label="Star rating" className="admin-col-span" hint="Optional. Click a star again to clear.">
+            <div className="admin-stars" role="radiogroup" aria-label="Star rating">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.rating === n}
+                  aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                  className={n <= form.rating ? 'is-on' : ''}
+                  onClick={() => patch({ rating: form.rating === n ? 0 : n })}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
           </AdminField>
         </div>
         <AdminSwitch checked={form.is_featured} onChange={(v) => patch({ is_featured: v })} label="Featured quote" description="Spans 2 rows on the homepage" />

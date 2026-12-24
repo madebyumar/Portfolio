@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react'
 import Link from 'next/link'
 
 import type { Project } from '@/lib/data/types'
+import { SplitWords } from '../shared/SplitText'
 
 export type ProjectItem = Project
 
@@ -84,7 +85,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '24px' }}>
           <span
             style={{
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: 'var(--font-mono), monospace',
               fontSize: '13px',
               color: 'var(--accent)',
             }}
@@ -93,9 +94,11 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
           </span>
           <h2
             data-reveal
+            className="split"
+            aria-label="Selected work"
             style={{
               margin: 0,
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: 'var(--font-display), sans-serif',
               fontWeight: 800,
               fontSize: 'clamp(44px, 6vw, 84px)',
               textTransform: 'uppercase',
@@ -103,12 +106,12 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
               lineHeight: 1,
             }}
           >
-            Selected work
+            <SplitWords text="Selected work" />
           </h2>
         </div>
         <span
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12.5px',
             color: 'var(--ink-55)',
           }}
@@ -155,7 +158,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
             >
               <span
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: 'var(--font-mono), monospace',
                   fontSize: '13px',
                   color: 'inherit',
                   opacity: 0.6,
@@ -165,7 +168,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
               </span>
               <span
                 style={{
-                  fontFamily: "'Syne', sans-serif",
+                  fontFamily: 'var(--font-display), sans-serif',
                   fontWeight: 700,
                   fontSize: 'clamp(22px, 2.6vw, 36px)',
                   lineHeight: 1.1,
@@ -177,7 +180,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
               </span>
               <span
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: 'var(--font-mono), monospace',
                   fontSize: '12px',
                   letterSpacing: '0.06em',
                   color: 'inherit',
@@ -189,7 +192,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
               </span>
               <span
                 style={{
-                  fontFamily: "'Syne', sans-serif",
+                  fontFamily: 'var(--font-display), sans-serif',
                   fontWeight: 700,
                   fontSize: '26px',
                   color: 'inherit',

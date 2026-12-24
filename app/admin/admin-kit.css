@@ -127,7 +127,7 @@
 }
 
 .admin-textarea-code {
-  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-family: var(--font-mono), 'IBM Plex Mono', Consolas, monospace;
   font-size: 13px;
   line-height: 1.65;
   min-height: 340px;

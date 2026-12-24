@@ -12,6 +12,10 @@ const ALLOWED = new Set([
   'cv_download',
   'github_click',
   'linkedin_click',
+  'booking_click',
+  'share_click',
+  'newsletter_signup',
+  'post_feedback',
 ])
 
 export async function POST(request: Request) {

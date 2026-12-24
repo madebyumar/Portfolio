@@ -248,6 +248,17 @@ export default function AdminSettingsPage() {
                   </div>
                 </AdminSection>
 
+                <AdminSection title="Trust signals" icon={<Shield size={15} />} description="Shown on the homepage hero. Leave empty to hide.">
+                  <div className="admin-form-grid">
+                    <AdminField label="Availability badge" hint="e.g. Available for new projects · booking from February">
+                      <input className="admin-input" maxLength={80} placeholder="Available for new projects" value={ops.availability} onChange={(e) => setOp('availability', e.target.value)} />
+                    </AdminField>
+                    <AdminField label="Clients (“Worked with” row)" hint="One per line: Name, or Name | https://logo-url">
+                      <textarea className="admin-input" rows={5} placeholder={'Acme Ltd | https://…/acme.svg\nNorthwind'} value={ops.clients} onChange={(e) => setOp('clients', e.target.value)} />
+                    </AdminField>
+                  </div>
+                </AdminSection>
+
                 <AdminSection
                   title="Data retention"
                   icon={<Trash2 size={15} />}

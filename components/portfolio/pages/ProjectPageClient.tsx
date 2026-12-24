@@ -6,6 +6,9 @@ import { socialLink } from '../socialLinks'
 import { Navbar } from '../shared/Navbar'
 import { Footer } from '../shared/Footer'
 import { MediaImage } from '../shared/MediaImage'
+import { Breadcrumbs } from '../shared/Breadcrumbs'
+import { BeforeAfter, DemoVideo, Lightbox } from './CaseMedia'
+import { isProjectMorphing } from '../shared/viewTransition'
 import type { BlogPost, Profile, Project } from '@/lib/data/types'
 
 interface ProjectPageClientProps {
@@ -22,21 +25,11 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
   const index = projects.findIndex((x) => x.slug === project.slug)
   const prev = projects.length > 1 ? projects[(index - 1 + projects.length) % projects.length] : null
   const next = projects.length > 1 ? projects[(index + 1) % projects.length] : null
-  const [zoomed, setZoomed] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!zoomed) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setZoomed(false)
-    }
-    document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
-    }
-  }, [zoomed])
+  const [zoom, setZoom] = React.useState<number | null>(null)
+  const closeZoom = React.useCallback(() => setZoom(null), [])
+  const gallery = project.gallery || []
+  const images = [project.img, ...gallery].filter((src): src is string => Boolean(src))
+  const metrics = project.metrics || []
 
   const email = profile?.email || 'contact@umarshoaib.com'
   const whatsapp = profile?.whatsapp || 'https://wa.me/923030890952'
@@ -58,6 +51,7 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
             boxSizing: 'border-box',
           }}
         >
+          <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Work', href: '/work' }, { label: project.title }]} />
           <div
             style={{
               display: 'flex',
@@ -69,9 +63,6 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
               marginBottom: '28px',
             }}
           >
-            <Link href="/work" className="case-back-link">
-              ← ALL WORK
-            </Link>
             <span style={{ color: 'var(--accent)' }}>CASE STUDY</span>
             <span style={{ color: 'var(--ink-55)', textTransform: 'uppercase' }}>{project.category}</span>
           </div>
@@ -155,10 +146,11 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
           >
             <button
               type="button"
-              className="case-cover"
+              className={`case-cover${isProjectMorphing() ? '' : ' case-reveal'}`}
               aria-label={`Enlarge the ${project.title} screenshot`}
-              onClick={() => setZoomed(true)}
+              onClick={() => setZoom(0)}
               style={{
+                viewTransitionName: `project-${project.slug}`,
                 position: 'relative',
                 display: 'block',
                 padding: 0,
@@ -183,20 +175,19 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
           </div>
         )}
 
-        {zoomed && project.img && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${project.title} screenshot`}
-            className="case-lightbox"
-            onClick={() => setZoomed(false)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={project.img} alt={project.title} />
-            <button type="button" className="case-lightbox-close" aria-label="Close" autoFocus onClick={() => setZoomed(false)}>
-              ✕
-            </button>
-          </div>
+        {zoom !== null && images.length > 0 && (
+          <Lightbox images={images} index={zoom} title={project.title} onChange={setZoom} onClose={closeZoom} />
+        )}
+
+        {metrics.length > 0 && (
+          <section className="case-results" aria-label="Results">
+            {metrics.map((m, i) => (
+              <div key={`${m.label}-${i}`} data-reveal data-reveal-delay={i * 90}>
+                <strong data-count>{m.value}</strong>
+                <span>{m.label}</span>
+              </div>
+            ))}
+          </section>
         )}
 
         <section
@@ -412,13 +403,44 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
           </div>
         </section>
 
+        {(project.videoUrl || (project.beforeImg && project.img) || gallery.length > 0) && (
+          <section className="case-media" aria-label="Screens and demo">
+            {project.videoUrl && (
+              <div data-reveal>
+                <h2 className="case-media-title">SEE IT IN ACTION</h2>
+                <DemoVideo url={project.videoUrl} title={project.title} poster={project.img} />
+              </div>
+            )}
+            {project.beforeImg && project.img && (
+              <div data-reveal>
+                <h2 className="case-media-title">BEFORE / AFTER</h2>
+                <BeforeAfter before={project.beforeImg} after={project.img} title={project.title} />
+              </div>
+            )}
+            {gallery.length > 0 && (
+              <div>
+                <h2 className="case-media-title">SCREENS</h2>
+                <ul className="case-gallery">
+                  {gallery.map((src, i) => (
+                    <li key={src} data-reveal data-reveal-delay={(i % 3) * 80}>
+                      <button type="button" onClick={() => setZoom(project.img ? i + 1 : i)} aria-label={`Enlarge screenshot ${i + 1}`}>
+                        <MediaImage src={src} alt="" fill sizes="(max-width: 760px) 100vw, 420px" style={{ objectFit: 'cover' }} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
         {prev && next && (
           <nav aria-label="More case studies" className="case-pager">
-            <Link href={`/project/${encodeURIComponent(prev.slug)}`} rel="prev">
+            <Link href={`/project/${encodeURIComponent(prev.slug)}`} rel="prev" data-tilt>
               <small>← PREVIOUS</small>
               <span>{prev.title}</span>
             </Link>
-            <Link href={`/project/${encodeURIComponent(next.slug)}`} rel="next" style={{ textAlign: 'right' }}>
+            <Link href={`/project/${encodeURIComponent(next.slug)}`} rel="next" data-tilt style={{ textAlign: 'right' }}>
               <small>NEXT →</small>
               <span>{next.title}</span>
             </Link>

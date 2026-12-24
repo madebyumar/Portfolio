@@ -46,6 +46,12 @@ export async function getLiveProjects(): Promise<Project[] | null> {
       is_featured: p.is_featured,
       liveUrl: p.live_url || undefined,
       githubUrl: p.github_url || undefined,
+      gallery: Array.isArray(p.gallery) ? p.gallery.filter((g: unknown) => typeof g === 'string' && g) : undefined,
+      beforeImg: p.before_img || undefined,
+      videoUrl: p.video_url || undefined,
+      metrics: Array.isArray(p.metrics)
+        ? p.metrics.filter((m: { value?: unknown; label?: unknown }) => m && m.value && m.label).slice(0, 6)
+        : undefined,
       metaTitle: p.meta_title || undefined,
       metaDescription: p.meta_description || undefined,
       ogImage: p.og_image || undefined,

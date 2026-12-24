@@ -84,7 +84,7 @@ export function ContactSection({
     >
       <div
         style={{
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '13px',
           color: 'var(--accent)',
           marginBottom: '24px',
@@ -99,7 +99,7 @@ export function ContactSection({
         data-reveal
         style={{
           display: 'inline-block',
-          fontFamily: "'Syne', sans-serif",
+          fontFamily: 'var(--font-display), sans-serif',
           fontWeight: 800,
           fontSize: 'clamp(64px, 11vw, 160px)',
           lineHeight: 0.95,
@@ -131,7 +131,7 @@ export function ContactSection({
           flexWrap: 'wrap',
           gap: '24px',
           marginTop: '48px',
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '13px',
         }}
       >
@@ -195,7 +195,7 @@ export function ContactSection({
             color: showForm ? 'var(--accent-ink)' : 'var(--accent)',
             border: '1px solid var(--accent)',
             padding: '8px 18px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: 'var(--font-mono), monospace',
             fontSize: '12px',
             cursor: 'pointer',
             transition: 'all 0.2s',
@@ -220,49 +220,42 @@ export function ContactSection({
           }}
         >
           {sentSuccess ? (
-            <div role="status" style={{ textAlign: 'center', padding: '24px 0' }}>
-              <div
-                style={{
-                  fontFamily: "'Syne', sans-serif",
-                  fontWeight: 800,
-                  fontSize: '22px',
-                  color: 'var(--accent)',
-                  marginBottom: '10px',
-                }}
-              >
-                Message Received!
+            <div role="status" className="contact-done">
+              <div className="contact-done-check" aria-hidden="true">
+                <svg viewBox="0 0 52 52">
+                  <circle cx="26" cy="26" r="24" />
+                  <path d="M15 27 l7 7 l15 -16" />
+                </svg>
               </div>
-              <p
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: '13px',
-                  color: 'var(--ink-72)',
-                  margin: 0,
-                }}
-              >
-                Thank you! Your message has been delivered directly to Umar&apos;s admin dashboard. He will reply shortly.
-              </p>
-              <button
-                onClick={() => setSentSuccess(false)}
-                style={{
-                  marginTop: '20px',
-                  background: 'none',
-                  border: '1px solid var(--line-30)',
-                  color: 'var(--ink)',
-                  padding: '6px 14px',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                }}
-              >
-                Send Another Message
-              </button>
+              <h3>Message received!</h3>
+              <p>Thanks for reaching out. Here&apos;s what happens next:</p>
+              <ol>
+                <li>
+                  <strong>I read your brief</strong> and reply by email, usually within 24 hours.
+                </li>
+                <li>
+                  <strong>A short call</strong> to clarify goals, scope and timeline.
+                </li>
+                <li>
+                  <strong>A written plan and fixed quote</strong> so you know exactly what you get.
+                </li>
+              </ol>
+              <div className="contact-done-actions">
+                {bookingUrl ? (
+                  <a href={bookingUrl} target="_blank" rel="noopener noreferrer" className="case-link is-primary">
+                    BOOK THE CALL NOW ↗
+                  </a>
+                ) : null}
+                <button type="button" className="case-link" onClick={() => setSentSuccess(false)}>
+                  SEND ANOTHER MESSAGE
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div
                 style={{
-                  fontFamily: "'Syne', sans-serif",
+                  fontFamily: 'var(--font-display), sans-serif',
                   fontWeight: 700,
                   fontSize: '18px',
                   marginBottom: '4px',
@@ -298,7 +291,7 @@ export function ContactSection({
                     color: '#ff7b7b',
                     padding: '10px',
                     fontSize: '12px',
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                   }}
                 >
                   {errorMsg}
@@ -310,7 +303,7 @@ export function ContactSection({
                   htmlFor="contact-name"
                   style={{
                     display: 'block',
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                     fontSize: '11px',
                     letterSpacing: '0.08em',
                     color: 'var(--ink-55)',
@@ -346,7 +339,7 @@ export function ContactSection({
                   htmlFor="contact-email"
                   style={{
                     display: 'block',
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                     fontSize: '11px',
                     letterSpacing: '0.08em',
                     color: 'var(--ink-55)',
@@ -424,7 +417,7 @@ export function ContactSection({
                   htmlFor="contact-subject"
                   style={{
                     display: 'block',
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                     fontSize: '11px',
                     letterSpacing: '0.08em',
                     color: 'var(--ink-55)',
@@ -460,7 +453,7 @@ export function ContactSection({
                   htmlFor="contact-message"
                   style={{
                     display: 'block',
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: 'var(--font-mono), monospace',
                     fontSize: '11px',
                     letterSpacing: '0.08em',
                     color: 'var(--ink-55)',
@@ -504,7 +497,7 @@ export function ContactSection({
                   color: 'var(--accent-ink)',
                   border: 'none',
                   padding: '12px 24px',
-                  fontFamily: "'Syne', sans-serif",
+                  fontFamily: 'var(--font-display), sans-serif',
                   fontWeight: 700,
                   fontSize: '14px',
                   cursor: submitting ? 'not-allowed' : 'pointer',
@@ -522,7 +515,7 @@ export function ContactSection({
       <div
         style={{
           marginTop: '28px',
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: 'var(--font-mono), monospace',
           fontSize: '12px',
           letterSpacing: '0.1em',
           color: 'var(--ink-55)',
