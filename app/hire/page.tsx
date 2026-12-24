@@ -253,7 +253,7 @@ export default async function HirePage() {
             </a>
           ) : null}
           <Link
-            href="/#projects"
+            href="/work"
             style={{
               border: '1px solid var(--line-30)',
               color: 'var(--ink)',

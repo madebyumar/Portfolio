@@ -202,6 +202,12 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
         })}
       </div>
 
+      <div style={{ marginTop: '36px' }}>
+        <Link href="/work" className="case-link">
+          VIEW ALL WORK →
+        </Link>
+      </div>
+
       <div
         ref={previewRef}
         id="hover-preview"
@@ -222,6 +228,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
           src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
           alt=""
           aria-hidden="true"
+          decoding="async"
           style={{
             width: '420px',
             height: '270px',

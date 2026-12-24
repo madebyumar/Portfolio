@@ -7,10 +7,11 @@ import {
   getLiveExperiences,
   getLiveTestimonials,
   getLiveServices,
+  blogCards,
 } from '@/lib/data/portfolio'
+import { getSiteOps } from '@/lib/site-ops'
 import { Navbar } from '@/components/portfolio/shared/Navbar'
 import { Hero } from '@/components/portfolio/sections/Hero'
-import { Ticker } from '@/components/portfolio/sections/Ticker'
 import { StatsStrip } from '@/components/portfolio/sections/StatsStrip'
 import { AboutStrip } from '@/components/portfolio/sections/AboutStrip'
 import { ServicesSection } from '@/components/portfolio/sections/ServicesSection'
@@ -22,7 +23,6 @@ import { WritingSection } from '@/components/portfolio/sections/WritingSection'
 import { ContactSection } from '@/components/portfolio/sections/ContactSection'
 import { SeoHireStrip } from '@/components/portfolio/sections/SeoHireStrip'
 import { Footer } from '@/components/portfolio/shared/Footer'
-import { SplashScreen } from '@/components/portfolio/effects/SplashScreen'
 import { SEO_DESCRIPTION, SEO_KEYWORDS, SEO_TITLE } from '@/lib/seo/keywords'
 import { getSiteUrl } from '@/lib/env'
 import { jsonLdString, profilePageJsonLd } from '@/lib/seo/jsonld'
@@ -48,6 +48,7 @@ export default async function HomePage() {
     liveExperiences,
     liveTestimonials,
     liveServices,
+    siteOps,
   ] = await Promise.all([
     getLiveProjects(),
     getLiveBlogs(),
@@ -56,6 +57,7 @@ export default async function HomePage() {
     getLiveExperiences(),
     getLiveTestimonials(),
     getLiveServices(),
+    getSiteOps(),
   ])
 
   return (
@@ -64,7 +66,6 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(profilePageJsonLd(getSiteUrl())) }}
       />
-      <SplashScreen />
       <Navbar name={liveProfile?.name} timezone={liveProfile?.timezone} ianaTimezone={liveProfile?.ianaTimezone} />
       <main id="main-content">
         <Hero
@@ -76,7 +77,6 @@ export default async function HomePage() {
           github={liveProfile?.github}
           linkedin={liveProfile?.linkedin}
         />
-        <Ticker />
         <StatsStrip stats={liveProfile?.stats} />
         <AboutStrip
           headline={liveProfile?.headline}
@@ -90,9 +90,14 @@ export default async function HomePage() {
         <CapabilitiesSection skills={liveSkills || undefined} />
         <ExperienceSection experiences={liveExperiences || undefined} />
         <TestimonialsSection testimonials={liveTestimonials || undefined} />
-        <WritingSection blogs={liveBlogs || []} />
+        <WritingSection blogs={blogCards(liveBlogs)} />
         <SeoHireStrip />
-        <ContactSection email={liveProfile?.email} whatsapp={liveProfile?.whatsapp} />
+        <ContactSection
+          email={liveProfile?.email}
+          whatsapp={liveProfile?.whatsapp}
+          bookingUrl={siteOps.bookingUrl}
+          cvUrl={siteOps.cvUrl}
+        />
       </main>
       <Footer
         name={liveProfile?.name}

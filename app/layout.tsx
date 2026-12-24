@@ -9,7 +9,7 @@ import { ConsentBanner } from '@/components/portfolio/effects/ConsentBanner'
 import { HeatmapTracker } from '@/components/portfolio/effects/HeatmapTracker'
 import { AnalyticsScripts } from '@/components/portfolio/effects/AnalyticsScripts'
 import { MaintenanceWrapper } from '@/components/portfolio/effects/MaintenanceWrapper'
-import { ChatWidget } from '@/components/portfolio/chat/ChatWidget'
+import { ChatWidgetLazy } from '@/components/portfolio/chat/ChatWidgetLazy'
 import { getSiteUrl } from '@/lib/env'
 import { getSiteOps } from '@/lib/site-ops'
 import { SEO_DESCRIPTION, SEO_KEYWORDS, SEO_TITLE } from '@/lib/seo/keywords'
@@ -207,11 +207,10 @@ export default async function RootLayout({
           id="umar-theme-engine-styles"
           dangerouslySetInnerHTML={{ __html: paletteCss }}
         />
-        <Script
-          id="clean-extensions"
-          src="/scripts/clean-extensions.js"
-          strategy="beforeInteractive"
-        />
+        {/* Only needed to silence dev-mode hydration badges caused by browser extensions. */}
+        {process.env.NODE_ENV === 'development' ? (
+          <Script id="clean-extensions" src="/scripts/clean-extensions.js" strategy="beforeInteractive" />
+        ) : null}
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>
@@ -229,7 +228,7 @@ export default async function RootLayout({
         <ConsentBanner />
         <MaintenanceWrapper enabled={siteOps.maintenanceMode}>
           <AnimationProvider>{children}</AnimationProvider>
-          <ChatWidget />
+          <ChatWidgetLazy />
         </MaintenanceWrapper>
       </body>
     </html>

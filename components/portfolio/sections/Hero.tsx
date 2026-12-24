@@ -48,7 +48,7 @@ export function Hero({
       <div style={{ position: 'relative', zIndex: 2, maxWidth: '1300px' }}>
         {/* Role badge */}
         <div
-          data-reveal
+          data-hero-in="1"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -75,7 +75,7 @@ export function Hero({
         {/* Huge Name Headline */}
         <h1
           className="portfolio-hero-title"
-          data-reveal
+          data-hero-in="2"
           style={{
             margin: 0,
             fontFamily: "'Syne', sans-serif",
@@ -111,7 +111,7 @@ export function Hero({
           className="hero-grid-responsive"
         >
           <p
-            data-reveal
+            data-hero-in="3"
             style={{
               margin: 0,
               fontSize: '17px',
@@ -123,7 +123,7 @@ export function Hero({
           </p>
 
           <div
-            data-reveal
+            data-hero-in="4"
             style={{
               display: 'flex',
               gap: '26px',

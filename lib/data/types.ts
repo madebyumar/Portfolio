@@ -34,6 +34,8 @@ export interface Project {
   solution?: string
   display_order?: number
   is_featured?: boolean
+  liveUrl?: string
+  githubUrl?: string
   metaTitle?: string
   metaDescription?: string
   ogImage?: string

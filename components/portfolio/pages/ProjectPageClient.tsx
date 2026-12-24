@@ -19,6 +19,24 @@ interface ProjectPageClientProps {
 export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }: ProjectPageClientProps) {
   const project = projects.find((x) => x.slug === slug) || projects[0]
   const others = projects.filter((x) => x.slug !== project.slug).slice(0, 3)
+  const index = projects.findIndex((x) => x.slug === project.slug)
+  const prev = projects.length > 1 ? projects[(index - 1 + projects.length) % projects.length] : null
+  const next = projects.length > 1 ? projects[(index + 1) % projects.length] : null
+  const [zoomed, setZoomed] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!zoomed) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomed(false)
+    }
+    document.addEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [zoomed])
 
   const email = profile?.email || 'contact@umarshoaib.com'
   const whatsapp = profile?.whatsapp || 'https://wa.me/923030890952'
@@ -51,6 +69,9 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
               marginBottom: '28px',
             }}
           >
+            <Link href="/work" className="case-back-link">
+              ← ALL WORK
+            </Link>
             <span style={{ color: 'var(--accent)' }}>CASE STUDY</span>
             <span style={{ color: 'var(--ink-55)', textTransform: 'uppercase' }}>{project.category}</span>
           </div>
@@ -106,6 +127,21 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
               ))}
             </div>
           )}
+
+          {(project.liveUrl || project.githubUrl) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '28px' }}>
+              {project.liveUrl && (
+                <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="case-link is-primary">
+                  VISIT LIVE SITE ↗
+                </a>
+              )}
+              {project.githubUrl && (
+                <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="case-link">
+                  VIEW CODE ↗
+                </a>
+              )}
+            </div>
+          )}
         </header>
 
         {project.img && (
@@ -117,9 +153,17 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
               boxSizing: 'border-box',
             }}
           >
-            <div
+            <button
+              type="button"
+              className="case-cover"
+              aria-label={`Enlarge the ${project.title} screenshot`}
+              onClick={() => setZoomed(true)}
               style={{
                 position: 'relative',
+                display: 'block',
+                padding: 0,
+                background: 'none',
+                cursor: 'zoom-in',
                 border: '1px solid var(--line-18)',
                 width: '100%',
                 aspectRatio: '16 / 9',
@@ -135,7 +179,23 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
                 style={{ objectFit: 'cover', filter: 'grayscale(0.2) contrast(1.05)' }}
                 priority
               />
-            </div>
+            </button>
+          </div>
+        )}
+
+        {zoomed && project.img && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${project.title} screenshot`}
+            className="case-lightbox"
+            onClick={() => setZoomed(false)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={project.img} alt={project.title} />
+            <button type="button" className="case-lightbox-close" aria-label="Close" autoFocus onClick={() => setZoomed(false)}>
+              ✕
+            </button>
           </div>
         )}
 
@@ -351,6 +411,19 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
             </div>
           </div>
         </section>
+
+        {prev && next && (
+          <nav aria-label="More case studies" className="case-pager">
+            <Link href={`/project/${encodeURIComponent(prev.slug)}`} rel="prev">
+              <small>← PREVIOUS</small>
+              <span>{prev.title}</span>
+            </Link>
+            <Link href={`/project/${encodeURIComponent(next.slug)}`} rel="next" style={{ textAlign: 'right' }}>
+              <small>NEXT →</small>
+              <span>{next.title}</span>
+            </Link>
+          </nav>
+        )}
 
         {others.length > 0 && (
           <section

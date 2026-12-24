@@ -1,12 +1,6 @@
-import { redirect } from 'next/navigation'
-import { getLiveProjects } from '@/lib/data/portfolio'
+import { permanentRedirect } from 'next/navigation'
 
-export const revalidate = 60
-
-export default async function ProjectIndexPage() {
-  const projects = await getLiveProjects()
-  if (projects?.[0]?.slug) {
-    redirect(`/project/${projects[0].slug}`)
-  }
-  redirect('/#projects')
+/** The project index lives at /work. */
+export default function ProjectIndexPage() {
+  permanentRedirect('/work')
 }

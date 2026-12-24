@@ -31,18 +31,28 @@ export async function POST(request: Request) {
     const name = typeof fields.name === 'string' ? fields.name.trim() : ''
     const email = typeof fields.email === 'string' ? fields.email.trim() : ''
     const subject = typeof fields.subject === 'string' ? fields.subject.trim() : ''
-    const message = typeof fields.message === 'string' ? fields.message.trim() : ''
+    const rawMessage = typeof fields.message === 'string' ? fields.message.trim() : ''
+    const pick = (key: string) => (typeof fields[key] === 'string' ? (fields[key] as string).trim().slice(0, 60) : '')
+    // Optional structured answers are stored as header lines the admin inbox shows as chips.
+    const details = [
+      ['Project type', pick('projectType')],
+      ['Budget', pick('budget')],
+      ['Timeline', pick('timeline')],
+    ]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}: ${v}`)
+    const message = details.length ? `${details.join('\n')}\n\n${rawMessage}` : rawMessage
     const turnstileToken =
       typeof fields.turnstileToken === 'string' ? fields.turnstileToken.trim() : undefined
 
     if (
       !name ||
       !email ||
-      !message ||
+      !rawMessage ||
       name.length > 120 ||
       email.length > 254 ||
       subject.length > 200 ||
-      message.length > 5000 ||
+      rawMessage.length > 5000 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     ) {
       return NextResponse.json(

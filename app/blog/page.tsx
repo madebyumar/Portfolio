@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { getLiveBlogs, getLiveProfile } from '@/lib/data/portfolio'
+import { blogCards, getLiveBlogs, getLiveProfile } from '@/lib/data/portfolio'
 import { BlogPageClient } from '@/components/portfolio/pages/BlogPageClient'
 import { getSiteUrl } from '@/lib/env'
 import { blogIndexJsonLd, jsonLdString } from '@/lib/seo/jsonld'
@@ -39,7 +39,7 @@ export default async function BlogPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(blogIndexJsonLd(getSiteUrl(), liveBlogs || [])) }}
       />
     <Suspense fallback={<div style={{ minHeight: '100vh', background: 'var(--bg)' }} />}>
-      <BlogPageClient blogs={liveBlogs || []} profile={liveProfile || undefined} />
+      <BlogPageClient blogs={blogCards(liveBlogs)} profile={liveProfile || undefined} />
     </Suspense>
     </>
   )

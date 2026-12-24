@@ -30,6 +30,22 @@ const statusOf = (m: ContactMessage): Status => {
   return s && STATUSES.includes(s) ? s : m.is_read ? 'read' : 'new'
 }
 
+const DETAIL_LABELS = ['Project type', 'Budget', 'Timeline']
+
+/** The contact form puts "Project type: …" style lines above the message; pull them out as chips. */
+function splitInquiryDetails(message: string) {
+  const lines = message.split('\n')
+  const details: { label: string; value: string }[] = []
+  let i = 0
+  for (; i < lines.length; i++) {
+    const m = lines[i].match(/^([A-Za-z ]+):\s*(.+)$/)
+    if (!m || !DETAIL_LABELS.includes(m[1])) break
+    details.push({ label: m[1], value: m[2] })
+  }
+  if (!details.length) return { details, body: message }
+  return { details, body: lines.slice(i).join('\n').replace(/^\s+/, '') }
+}
+
 function replyTemplates(m: ContactMessage) {
   const first = m.name.split(/\s+/)[0] || 'there'
   const topic = m.subject ? `“${m.subject}”` : 'your project'
@@ -392,8 +408,24 @@ export default function AdminMessagesPage() {
                 </>
               ) : null}
 
-              <span className="admin-label">Message</span>
-              <div className="admin-inbox-body">{selected.message}</div>
+              {(() => {
+                const { details, body } = splitInquiryDetails(selected.message || '')
+                return (
+                  <>
+                    {details.length ? (
+                      <div className="admin-filters" style={{ marginBottom: 14 }}>
+                        {details.map((d) => (
+                          <span key={d.label} className="admin-badge" title={d.label}>
+                            {d.label}: <strong style={{ marginLeft: 4 }}>{d.value}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    <span className="admin-label">Message</span>
+                    <div className="admin-inbox-body">{body}</div>
+                  </>
+                )
+              })()}
 
               <span className="admin-label">Quick reply</span>
               <div className="admin-templates">

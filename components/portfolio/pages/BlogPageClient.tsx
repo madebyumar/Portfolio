@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { MediaImage } from '../shared/MediaImage'
 import { Navbar } from '../shared/Navbar'
 import { Footer } from '../shared/Footer'
 import type { BlogPost, Profile } from '@/lib/data/types'
@@ -11,9 +13,12 @@ interface BlogPageClientProps {
   profile?: Profile
 }
 
+const PAGE_SIZE = 10
+
 export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
   const [selectedTag, setSelectedTag] = useState<string>('All')
-  const [searchQuery, setSearchQuery] = useState('')
+  const searchParams = useSearchParams()
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '')
 
   const tags = ['All', ...Array.from(new Set(blogs.map((b) => b.tag || 'Tech').filter(Boolean)))]
 
@@ -25,6 +30,12 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
       (b.excerpt && b.excerpt.toLowerCase().includes(searchQuery.toLowerCase()))
     return matchesTag && matchesQuery
   })
+
+  // The newest post gets a featured card while the list is unfiltered; the rest page in batches.
+  const [visible, setVisible] = useState(PAGE_SIZE)
+  const featured = selectedTag === 'All' && searchQuery === '' ? filteredBlogs[0] : undefined
+  const listBlogs = featured ? filteredBlogs.slice(1) : filteredBlogs
+  const pagedBlogs = listBlogs.slice(0, visible)
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
@@ -109,7 +120,10 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setSelectedTag(t)}
+                  onClick={() => {
+                    setSelectedTag(t)
+                    setVisible(PAGE_SIZE)
+                  }}
                   aria-pressed={selectedTag === t}
                   style={{
                     background: selectedTag === t ? 'var(--accent)' : 'transparent',
@@ -134,7 +148,10 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
                 type="search"
                 placeholder="Search articles..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setVisible(PAGE_SIZE)
+                }}
                 style={{
                   background: 'var(--card)',
                   border: '1px solid var(--line-30)',
@@ -150,6 +167,32 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
           </div>
         </div>
 
+        {featured && (
+          <Link href={`/blog/${encodeURIComponent(featured.slug)}`} className="blog-featured">
+            {featured.img && (
+              <div className="blog-featured-media">
+                <MediaImage
+                  src={featured.img}
+                  alt=""
+                  fill
+                  sizes="(max-width: 900px) 100vw, 560px"
+                  style={{ objectFit: 'cover' }}
+                />
+              </div>
+            )}
+            <div className="blog-featured-body">
+              <small>
+                LATEST · {(featured.tag || 'DEV').toUpperCase()}
+                {featured.date ? ` · ${featured.date}` : ''}
+                {featured.read_time ? ` · ${featured.read_time}` : ''}
+              </small>
+              <h2>{featured.title}</h2>
+              {featured.excerpt && <p>{featured.excerpt}</p>}
+              <span>READ ARTICLE ↗</span>
+            </div>
+          </Link>
+        )}
+
         <div style={{ borderTop: '1px solid var(--line)' }}>
           {filteredBlogs.length === 0 ? (
             <div
@@ -163,7 +206,8 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
               No articles found matching your criteria.
             </div>
           ) : (
-            filteredBlogs.map((post, i) => {
+            pagedBlogs.map((post, idx) => {
+              const i = featured ? idx + 1 : idx
               const num = i + 1 < 10 ? `0${i + 1}` : `${i + 1}`
               return (
                 <Link
@@ -252,6 +296,24 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
             })
           )}
         </div>
+
+        {listBlogs.length > visible && (
+          <div style={{ textAlign: 'center', marginTop: '40px' }}>
+            <button type="button" className="case-link blog-more" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+              LOAD MORE ({listBlogs.length - visible} LEFT)
+            </button>
+          </div>
+        )}
+
+        <aside className="blog-subscribe" aria-label="Subscribe">
+          <div>
+            <h2>Get new articles</h2>
+            <p>Follow the RSS feed in any reader to get each new post as it goes live.</p>
+          </div>
+          <a href="/rss.xml" className="case-link is-primary">
+            SUBSCRIBE VIA RSS ↗
+          </a>
+        </aside>
       </main>
 
       <Footer

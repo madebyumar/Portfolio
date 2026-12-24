@@ -7,13 +7,21 @@ import { TurnstileField } from '@/components/portfolio/effects/TurnstileField'
 interface ContactSectionProps {
   email?: string
   whatsapp?: string
+  bookingUrl?: string
+  cvUrl?: string
 }
+
+const PROJECT_TYPES = ['Web app', 'API / backend', 'AI integration', 'Website', 'Fix / improve', 'Other']
+const BUDGETS = ['Under $1k', '$1k – $5k', '$5k – $15k', '$15k+', 'Not sure yet']
+const TIMELINES = ['ASAP', 'Within a month', '1 – 3 months', 'Flexible']
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
 
 export function ContactSection({
   email = 'contact@umarshoaib.com',
   whatsapp = 'https://wa.me/923030890952',
+  bookingUrl,
+  cvUrl,
 }: ContactSectionProps) {
   const [showForm, setShowForm] = useState(false)
   const [formData, setFormData] = useState({
@@ -22,6 +30,9 @@ export function ContactSection({
     subject: '',
     message: '',
     company: '',
+    projectType: '',
+    budget: '',
+    timeline: '',
   })
   const [turnstileToken, setTurnstileToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -48,7 +59,7 @@ export function ContactSection({
       const data = await res.json()
       if (res.ok && data.success) {
         setSentSuccess(true)
-        setFormData({ name: '', email: '', subject: '', message: '', company: '' })
+        setFormData({ name: '', email: '', subject: '', message: '', company: '', projectType: '', budget: '', timeline: '' })
         setTurnstileToken('')
         void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('contact_submit'))
       } else {
@@ -153,6 +164,26 @@ export function ContactSection({
             WHATSAPP ↗
           </a>
         )}
+
+        {bookingUrl ? (
+          <a
+            href={bookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="contact-pill-link"
+            onClick={() => {
+              void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('booking_click', { source: 'contact' }))
+            }}
+          >
+            BOOK A 20-MIN CALL ↗
+          </a>
+        ) : null}
+
+        {cvUrl ? (
+          <a href={cvUrl} target="_blank" rel="noopener noreferrer" className="contact-pill-link">
+            DOWNLOAD CV ↓
+          </a>
+        ) : null}
 
         <button
           type="button"
@@ -344,6 +375,48 @@ export function ContactSection({
                     outline: 'none',
                   }}
                 />
+              </div>
+
+              <fieldset className="contact-choices">
+                <legend>WHAT DO YOU NEED?</legend>
+                <div>
+                  {PROJECT_TYPES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={formData.projectType === t}
+                      className={formData.projectType === t ? 'is-on' : ''}
+                      onClick={() => setFormData({ ...formData, projectType: formData.projectType === t ? '' : t })}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="contact-select-row">
+                <label>
+                  <span>BUDGET</span>
+                  <select value={formData.budget} onChange={(e) => setFormData({ ...formData, budget: e.target.value })}>
+                    <option value="">Select…</option>
+                    {BUDGETS.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>TIMELINE</span>
+                  <select value={formData.timeline} onChange={(e) => setFormData({ ...formData, timeline: e.target.value })}>
+                    <option value="">Select…</option>
+                    {TIMELINES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
 
               <div>

@@ -36,6 +36,40 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
   const showUpdated = Boolean(updated && updated !== published)
   const authorName = profile?.name || 'Umar Shoaib'
   const cta = serviceCtaForPost(post.slug)
+  const bodyRef = React.useRef<HTMLDivElement>(null)
+
+  // Progressive enhancements on the rendered markdown: # links on headings, copy buttons on code.
+  React.useEffect(() => {
+    const body = bodyRef.current
+    if (!body) return
+    body.querySelectorAll<HTMLHeadingElement>('h2[id], h3[id]').forEach((h) => {
+      if (h.querySelector('.heading-anchor')) return
+      const a = document.createElement('a')
+      a.className = 'heading-anchor'
+      a.href = `#${h.id}`
+      a.textContent = '#'
+      a.setAttribute('aria-label', `Link to section: ${h.textContent || ''}`)
+      h.appendChild(a)
+    })
+    body.querySelectorAll('pre').forEach((pre) => {
+      if (pre.parentElement?.classList.contains('code-wrap')) return
+      const wrap = document.createElement('div')
+      wrap.className = 'code-wrap'
+      pre.replaceWith(wrap)
+      wrap.appendChild(pre)
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'code-copy'
+      btn.textContent = 'Copy'
+      btn.addEventListener('click', () => {
+        void navigator.clipboard?.writeText(pre.innerText).then(() => {
+          btn.textContent = 'Copied ✓'
+          window.setTimeout(() => (btn.textContent = 'Copy'), 1600)
+        })
+      })
+      wrap.appendChild(btn)
+    })
+  }, [post.content])
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>
@@ -200,6 +234,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
         )}
 
         <div
+          ref={bodyRef}
           className="article-body"
           style={{
             fontSize: '16.5px',
@@ -212,7 +247,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
         />
 
         <aside
-          aria-label={`Hire us for ${cta.name}`}
+          aria-label={`Hire me for ${cta.name}`}
           style={{
             marginTop: '56px',
             padding: '28px 32px',
@@ -220,7 +255,7 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
             background: 'var(--card)',
           }}
         >
-          <p style={{ ...mono, margin: '0 0 10px', color: 'var(--accent)' }}>NEED THIS BUILT? HIRE US</p>
+          <p style={{ ...mono, margin: '0 0 10px', color: 'var(--accent)' }}>NEED THIS BUILT? HIRE ME</p>
           <p style={{ margin: '0 0 8px', fontWeight: 700, color: 'var(--ink)', fontSize: '20px' }}>{cta.headline}</p>
           <p style={{ margin: '0 0 18px', color: 'var(--ink-72)', lineHeight: 1.7 }}>{cta.body}</p>
           <p style={{ ...mono, margin: 0, display: 'flex', gap: '24px', flexWrap: 'wrap', fontSize: '13px' }}>

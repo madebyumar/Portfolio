@@ -119,7 +119,7 @@ export function Footer({
             letterSpacing: '0.06em',
           }}
         >
-          <span style={{ color: 'var(--ink-45)', marginBottom: '6px' }}>SERVICES</span>
+          <span style={{ color: 'var(--ink-60)', marginBottom: '6px' }}>SERVICES</span>
           {SERVICE_LINKS.map((s) => (
             <Link key={s.slug} href={`/services/${s.slug}`} style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
               {s.name.toUpperCase()}
@@ -137,11 +137,11 @@ export function Footer({
             letterSpacing: '0.06em',
           }}
         >
-          <span style={{ color: 'var(--ink-45)', marginBottom: '6px' }}>SITEMAP</span>
+          <span style={{ color: 'var(--ink-60)', marginBottom: '6px' }}>SITEMAP</span>
           <Link href="/services" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
             SERVICES
           </Link>
-          <Link href="/#projects" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
+          <Link href="/work" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
             WORK
           </Link>
           <Link href="/#skills" style={{ color: 'var(--ink-72)', textDecoration: 'none' }}>
@@ -177,7 +177,7 @@ export function Footer({
             letterSpacing: '0.06em',
           }}
         >
-          <span style={{ color: 'var(--ink-45)', marginBottom: '6px' }}>ELSEWHERE</span>
+          <span style={{ color: 'var(--ink-60)', marginBottom: '6px' }}>ELSEWHERE</span>
           {github && (
             <a
               id="footer-github-link"
@@ -226,7 +226,7 @@ export function Footer({
             letterSpacing: '0.06em',
           }}
         >
-          <span style={{ color: 'var(--ink-45)', marginBottom: '6px' }}>CONTACT</span>
+          <span style={{ color: 'var(--ink-60)', marginBottom: '6px' }}>CONTACT</span>
           <a
             id="footer-email-link"
             href={`mailto:${email}`}
@@ -254,7 +254,7 @@ export function Footer({
           padding: '22px 40px',
           fontFamily: "'IBM Plex Mono', monospace",
           fontSize: '11.5px',
-          color: 'var(--ink-45)',
+          color: 'var(--ink-60)',
           letterSpacing: '0.08em',
         }}
       >

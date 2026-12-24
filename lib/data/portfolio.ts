@@ -44,6 +44,8 @@ export async function getLiveProjects(): Promise<Project[] | null> {
       solution: p.solution,
       display_order: p.display_order,
       is_featured: p.is_featured,
+      liveUrl: p.live_url || undefined,
+      githubUrl: p.github_url || undefined,
       metaTitle: p.meta_title || undefined,
       metaDescription: p.meta_description || undefined,
       ogImage: p.og_image || undefined,
@@ -187,4 +189,9 @@ export async function getLiveServices() {
   } catch {
     return null
   }
+}
+
+/** Blog posts without their full markdown body, for lists and cards sent to the browser. */
+export function blogCards(list: BlogPost[] | null | undefined): BlogPost[] {
+  return (list || []).map((post) => ({ ...post, content: undefined }))
 }

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 
 interface NavbarProps {
   name?: string
@@ -151,7 +152,7 @@ export function Navbar({
           <Link href="/services" className="nav-link">
             SERVICES
           </Link>
-          <Link href="/#projects" className="nav-link">
+          <Link href="/work" className="nav-link">
             WORK
           </Link>
           <Link href="/#skills" className="nav-link">
@@ -237,7 +238,7 @@ export function Navbar({
         {menuOpen && (
           <div id="portfolio-mobile-menu" className="portfolio-mobile-menu">
             <Link href="/services" onClick={() => setMenuOpen(false)}>SERVICES <span aria-hidden="true">↗</span></Link>
-            <Link href="/#projects" onClick={() => setMenuOpen(false)}>WORK <span aria-hidden="true">↗</span></Link>
+            <Link href="/work" onClick={() => setMenuOpen(false)}>WORK <span aria-hidden="true">↗</span></Link>
             <Link href="/#skills" onClick={() => setMenuOpen(false)}>SKILLS <span aria-hidden="true">↗</span></Link>
             <Link href="/#experience" onClick={() => setMenuOpen(false)}>EXPERIENCE <span aria-hidden="true">↗</span></Link>
             <Link href="/blog" onClick={() => setMenuOpen(false)}>BLOG <span aria-hidden="true">↗</span></Link>
@@ -245,7 +246,36 @@ export function Navbar({
           </div>
         )}
       </nav>
+      <MobileCta />
     </>
   )
 }
 
+/** Bottom bar on phones once the visitor has scrolled past the first screen. */
+function MobileCta() {
+  const pathname = usePathname()
+  const [shown, setShown] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement
+      const nearEnd = doc.scrollHeight - (window.scrollY + window.innerHeight) < 240
+      setShown(window.scrollY > window.innerHeight * 0.6 && !nearEnd)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  if (pathname === '/hire') return null
+  return (
+    <div className={`mobile-cta${shown ? ' is-shown' : ''}`} aria-hidden={!shown}>
+      <Link href="/hire" className="is-primary" tabIndex={shown ? 0 : -1}>
+        HIRE ME
+      </Link>
+      <Link href="/#contact" tabIndex={shown ? 0 : -1}>
+        LET&apos;S TALK
+      </Link>
+    </div>
+  )
+}

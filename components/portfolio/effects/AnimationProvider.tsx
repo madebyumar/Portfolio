@@ -1,10 +1,25 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 
 export function AnimationProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const firstPath = useRef(pathname)
+
+  // Soft fade between public pages; skipped on the first load so LCP is never delayed.
+  useEffect(() => {
+    if (pathname === firstPath.current || pathname?.startsWith('/admin')) return
+    firstPath.current = ''
+    const main = document.getElementById('main-content')
+    if (!main) return
+    main.classList.remove('page-enter')
+    void main.offsetWidth
+    main.classList.add('page-enter')
+    const done = () => main.classList.remove('page-enter')
+    main.addEventListener('animationend', done, { once: true })
+    return () => main.removeEventListener('animationend', done)
+  }, [pathname])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

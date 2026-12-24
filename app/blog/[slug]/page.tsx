@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getLiveBlogBySlug, getLiveBlogs, getLiveProfile } from '@/lib/data/portfolio'
+import { blogCards, getLiveBlogBySlug, getLiveBlogs, getLiveProfile } from '@/lib/data/portfolio'
 import { BlogArticleClient } from '@/components/portfolio/pages/BlogArticleClient'
 import { getSiteUrl } from '@/lib/env'
 import { blogPostingJsonLd, jsonLdString, relatedPosts } from '@/lib/seo/jsonld'
@@ -68,7 +68,7 @@ export default async function BlogArticlePage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(blogPostingJsonLd(post, getSiteUrl())) }}
       />
-      <BlogArticleClient post={post} related={related} profile={profile || undefined} />
+      <BlogArticleClient post={post} related={blogCards(related)} profile={profile || undefined} />
     </>
   )
 }
