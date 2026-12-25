@@ -105,6 +105,7 @@ export function setupInteractions(): () => void {
     const update = () => {
       raf = 0
       const vh = window.innerHeight
+      // Queried each frame (cheap) so pages reached by client navigation are covered too.
       document.querySelectorAll<HTMLElement>('[data-scroll-line]').forEach((el) => {
         const r = el.getBoundingClientRect()
         const p = (vh * 0.65 - r.top) / Math.max(1, r.height)

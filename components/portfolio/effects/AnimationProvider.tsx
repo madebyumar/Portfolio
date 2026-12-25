@@ -53,20 +53,40 @@ export function AnimationProvider({ children, bookingUrl }: { children: React.Re
     if (pathname?.startsWith('/admin')) return
 
     // 1. SCROLL REVEAL OBSERVER
+    // Track scroll speed: when someone flings down the page, content appears at once instead
+    // of fading in behind them (which reads as blank sections).
+    let lastY = window.scrollY
+    let lastT = performance.now()
+    let speed = 0
+    const onScrollSpeed = () => {
+      const now = performance.now()
+      const dt = now - lastT
+      if (dt > 0) speed = Math.abs(window.scrollY - lastY) / dt
+      lastY = window.scrollY
+      lastT = now
+    }
+    window.addEventListener('scroll', onScrollSpeed, { passive: true })
+
     const seen = new WeakSet<Element>()
     const io = new IntersectionObserver(
       (entries) => {
+        const fast = speed > 2.2 && performance.now() - lastT < 120
         for (const e of entries) {
           if (e.isIntersecting) {
             const el = e.target as HTMLElement
-            const delay = el.dataset.revealDelay || '0'
-            el.style.transitionDelay = `${delay}ms`
+            if (fast) {
+              el.classList.add('rv-instant')
+            } else {
+              // Staggers are kept short so a section never waits on its last item.
+              const delay = Math.min(Number(el.dataset.revealDelay || 0) * 0.6, 280)
+              el.style.transitionDelay = `${delay}ms`
+            }
             el.classList.add('rv-in')
             io.unobserve(el)
           }
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -4% 0px' }
+      { threshold: 0.06, rootMargin: '0px 0px -2% 0px' }
     )
 
     const observeReveals = () => {
@@ -93,6 +113,13 @@ export function AnimationProvider({ children, bookingUrl }: { children: React.Re
 
     observeReveals()
     checkViewport()
+
+    // Items crossing the middle of the screen get .is-current (timeline years light up).
+    const activeIo = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.target.classList.toggle('is-current', e.isIntersecting)),
+      { rootMargin: '-45% 0px -45% 0px' }
+    )
+    document.querySelectorAll('[data-scroll-active]').forEach((el) => activeIo.observe(el))
 
     // Batch DOM-change checks to one per frame; each check measures every pending reveal.
     let mutFrame = 0
@@ -173,6 +200,8 @@ export function AnimationProvider({ children, bookingUrl }: { children: React.Re
 
     return () => {
       io.disconnect()
+      activeIo.disconnect()
+      window.removeEventListener('scroll', onScrollSpeed)
       mutObs.disconnect()
       if (mutFrame) cancelAnimationFrame(mutFrame)
       window.removeEventListener('pointermove', handlePointerMove)

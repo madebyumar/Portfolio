@@ -68,7 +68,11 @@ export function HeroOrb() {
     }
 
     const ro = new ResizeObserver(() => {
-      requestAnimationFrame(resize)
+      requestAnimationFrame((t) => {
+        resize()
+        // Static mode has no running loop, so redraw the single frame at the new size.
+        if (staticMode && started) loop(t)
+      })
     })
     ro.observe(canvas)
     resize()
@@ -84,6 +88,9 @@ export function HeroOrb() {
 
     const t0 = performance.now()
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Phones and touch screens: draw one frame and let CSS turn the canvas slowly (no per-frame JS).
+    const staticMode = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
+    if (staticMode) canvas.classList.add('is-static')
 
     const wire = (
       ax: number,
@@ -159,7 +166,7 @@ export function HeroOrb() {
         wire(ax, ay, 1, activeAccent, 0.9, proj)
       }
 
-      if (!reducedMotion.matches && onScreen && !document.hidden) raf = requestAnimationFrame(loop)
+      if (!reducedMotion.matches && !staticMode && onScreen && !document.hidden) raf = requestAnimationFrame(loop)
       else raf = 0
     }
 

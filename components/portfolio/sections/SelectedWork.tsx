@@ -5,6 +5,7 @@ import Link from 'next/link'
 
 import type { Project } from '@/lib/data/types'
 import { SplitWords } from '../shared/SplitText'
+import { MediaImage } from '../shared/MediaImage'
 
 export type ProjectItem = Project
 
@@ -53,6 +54,11 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
       ly = null
     }
 
+    // Warm the preview images once the page is idle so hovering a row never shows a blank frame.
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    const warm = () => projects.forEach((p) => p.img && (new Image().src = p.img))
+    const warmId = fine ? window.setTimeout(warm, 2500) : 0
+
     sec.addEventListener('mousemove', handleMouseMove)
     sec.addEventListener('mouseleave', handleMouseLeave)
 
@@ -60,8 +66,9 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
       sec.removeEventListener('mousemove', handleMouseMove)
       sec.removeEventListener('mouseleave', handleMouseLeave)
       if (raf) cancelAnimationFrame(raf)
+      window.clearTimeout(warmId)
     }
-  }, [])
+  }, [projects])
 
   return (
     <section
@@ -135,11 +142,13 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
                 }
                 if (previewRef.current) {
                   previewRef.current.style.opacity = '1'
+                  previewRef.current.style.scale = '1'
                 }
               }}
               onMouseLeave={() => {
                 if (previewRef.current) {
                   previewRef.current.style.opacity = '0'
+                  previewRef.current.style.scale = '0.86'
                 }
               }}
               style={{
@@ -152,11 +161,12 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
                 color: 'var(--ink)',
                 textDecoration: 'none',
                 cursor: 'pointer',
-                transition: 'background 0.2s, color 0.2s',
+                transition: 'background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)',
               }}
               className="project-row-responsive"
             >
               <span
+                className="pr-num"
                 style={{
                   fontFamily: 'var(--font-mono), monospace',
                   fontSize: '13px',
@@ -166,6 +176,11 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
               >
                 {num}
               </span>
+              {p.img ? (
+                <span className="project-row-thumb" aria-hidden="true">
+                  <MediaImage src={p.img} alt="" width={112} height={72} sizes="112px" style={{ objectFit: 'cover' }} />
+                </span>
+              ) : null}
               <span
                 style={{
                   fontFamily: 'var(--font-display), sans-serif',
@@ -179,6 +194,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
                 {p.title}
               </span>
               <span
+                className="pr-cat"
                 style={{
                   fontFamily: 'var(--font-mono), monospace',
                   fontSize: '12px',
@@ -221,7 +237,8 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
           zIndex: 60,
           pointerEvents: 'none',
           opacity: 0,
-          transition: 'opacity 0.15s',
+          scale: '0.86',
+          transition: 'opacity var(--dur-fast) var(--ease-out), scale var(--dur) var(--ease-out)',
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -239,7 +256,7 @@ export function SelectedWork({ projects }: SelectedWorkProps) {
             display: 'block',
             border: '1px solid var(--line-30)',
             boxShadow: '0 50px 90px rgba(0,0,0,0.65)',
-            transition: 'transform 0.16s ease-out',
+            transition: 'transform var(--dur-fast) var(--ease-out)',
             willChange: 'transform',
           }}
         />

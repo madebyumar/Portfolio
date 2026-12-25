@@ -34,7 +34,9 @@ export function TestimonialCarousel({ items }: { items: TestimonialItem[] }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [dir, setDir] = useState<1 | -1>(1)
-  const touchX = useRef<number | null>(null)
+  // Drag state lives in a ref: the slide follows the finger without re-rendering each move.
+  const drag = useRef<{ x: number; y: number; t: number; dx: number; v: number; axis: '' | 'x' | 'y' } | null>(null)
+  const slideRef = useRef<HTMLElement>(null)
   const count = items.length
 
   const go = useCallback(
@@ -73,16 +75,41 @@ export function TestimonialCarousel({ items }: { items: TestimonialItem[] }) {
         if (e.key === 'ArrowLeft') go(index - 1, -1)
       }}
       onTouchStart={(e) => {
-        touchX.current = e.touches[0].clientX
+        drag.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), dx: 0, v: 0, axis: '' }
+        setPaused(true)
       }}
-      onTouchEnd={(e) => {
-        if (touchX.current === null) return
-        const dx = e.changedTouches[0].clientX - touchX.current
-        touchX.current = null
-        if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1)
+      onTouchMove={(e) => {
+        const d = drag.current
+        const el = slideRef.current
+        if (!d || !el || count < 2) return
+        const dx = e.touches[0].clientX - d.x
+        const dy = e.touches[0].clientY - d.y
+        // Decide once whether this is a horizontal swipe or a page scroll.
+        if (!d.axis && Math.hypot(dx, dy) > 8) d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+        if (d.axis !== 'x') return
+        const now = performance.now()
+        d.v = (dx - d.dx) / Math.max(1, now - d.t)
+        d.t = now
+        d.dx = dx
+        el.style.transition = 'none'
+        el.style.transform = `translateX(${dx * 0.9}px) rotate(${dx * 0.01}deg)`
+        el.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, 0.4))
+      }}
+      onTouchEnd={() => {
+        const d = drag.current
+        const el = slideRef.current
+        drag.current = null
+        setPaused(false)
+        if (!d || !el || d.axis !== 'x') return
+        el.style.transition = 'transform var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out)'
+        el.style.transform = ''
+        el.style.opacity = ''
+        // A quick flick counts even when the distance is short (momentum).
+        if (Math.abs(d.dx) > 60 || Math.abs(d.v) > 0.45) go(index + (d.dx < 0 ? 1 : -1), d.dx < 0 ? 1 : -1)
       }}
     >
       <figure
+        ref={slideRef}
         key={index}
         className={`tq-slide ${dir === 1 ? 'from-right' : 'from-left'}`}
         aria-roledescription="slide"

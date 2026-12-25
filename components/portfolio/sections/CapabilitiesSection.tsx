@@ -1,5 +1,26 @@
 import React from 'react'
+import { Brain, Code2, Database, Monitor, Network, Server, Wrench, type LucideIcon } from 'lucide-react'
 import { SplitWords } from '../shared/SplitText'
+
+/** Icon for a skill category, matched loosely on its name. */
+function iconFor(category: string): LucideIcon {
+  const c = category.toLowerCase()
+  if (/front|ui|web/.test(c)) return Monitor
+  if (/back|api|server/.test(c)) return Server
+  if (/data|db|sql/.test(c)) return Database
+  if (/ai|ml|machine|vision|llm/.test(c)) return Brain
+  if (/tool|devops|ops|cloud|deploy/.test(c)) return Wrench
+  if (/arch|system|design/.test(c)) return Network
+  return Code2
+}
+
+/** "React · Vue, Blade / HTML" -> ['React', 'Vue', 'Blade / HTML'] (keeps "HTML / CSS" together). */
+function splitSkills(list: string): string[] {
+  return list
+    .split(/\s*[·•,|]\s*/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+}
 
 export interface SkillCategory {
   category: string
@@ -98,6 +119,7 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
         {items.map((s, idx) => {
           const num = idx + 1 < 10 ? `0${idx + 1}` : `${idx + 1}`
           const delay = idx * 70
+          const Icon = iconFor(s.category)
           return (
             <div
               key={idx}
@@ -133,18 +155,16 @@ export function CapabilitiesSection({ skills }: CapabilitiesSectionProps) {
                   overflowWrap: 'break-word',
                 }}
               >
+                <Icon className="skill-icon" aria-hidden="true" size={20} strokeWidth={1.75} />
                 {s.category}
               </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono), monospace',
-                  fontSize: '13.5px',
-                  lineHeight: 2,
-                  color: 'var(--ink-65)',
-                }}
-              >
-                {s.name}
-              </span>
+              <ul className="skill-chips" aria-label={`${s.category} skills`}>
+                {splitSkills(s.name).map((skill, i) => (
+                  <li key={skill} style={{ '--i': i } as React.CSSProperties}>
+                    {skill}
+                  </li>
+                ))}
+              </ul>
             </div>
           )
         })}

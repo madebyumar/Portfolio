@@ -75,7 +75,8 @@ export function WorkPageClient({ projects, profile }: WorkPageClientProps) {
                     router,
                     `/project/${encodeURIComponent(p.slug)}`,
                     p.slug,
-                    e.currentTarget.querySelector<HTMLElement>('.work-card-media')
+                    e.currentTarget.querySelector<HTMLElement>('.work-card-media'),
+                    e.currentTarget.querySelector<HTMLElement>('.work-card-body h2')
                   )
                 }
               >

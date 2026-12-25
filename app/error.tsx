@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 export default function Error({
   error,
   reset,
@@ -8,56 +10,46 @@ export default function Error({
   reset: () => void
 }) {
   return (
-    <main
-      id="main-content"
-      style={{
-        minHeight: '70vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '40px',
-        textAlign: 'center',
-        background: 'var(--bg)',
-        color: 'var(--ink)',
-      }}
-    >
-      <div>
-        <p
-          style={{
-            fontFamily: 'var(--font-mono), monospace',
-            color: 'var(--accent)',
-            letterSpacing: '0.1em',
-            fontSize: '13px',
-          }}
-        >
-          SOMETHING WENT WRONG
+    <main id="main-content" className="nf-page">
+      <div className="nf-inner">
+        <p className="nf-big" aria-hidden="true">
+          5<span>0</span>0
         </p>
-        <h1
-          style={{
-            fontFamily: 'var(--font-display), sans-serif',
-            fontWeight: 800,
-            fontSize: 'clamp(32px, 6vw, 56px)',
-            margin: '16px 0',
-          }}
-        >
-          Temporary glitch
+        <p className="nf-kicker">SOMETHING WENT WRONG</p>
+        <h1>
+          A temporary glitch<span style={{ color: 'var(--accent)' }}>.</span>
         </h1>
-        <p style={{ color: 'var(--ink-65)', marginBottom: '24px' }}>
-          {error.message || 'An unexpected error occurred.'}
+        <p className="nf-lead">
+          This page hit an error while loading. Trying again usually fixes it; if not, one of these will get you
+          where you were going.
         </p>
-        <button
-          type="button"
-          onClick={reset}
-          style={{
-            background: 'var(--accent)',
-            color: 'var(--accent-ink)',
-            border: 'none',
-            padding: '12px 22px',
-            fontFamily: 'var(--font-mono), monospace',
-            cursor: 'pointer',
-          }}
-        >
-          TRY AGAIN
-        </button>
+        <div className="nf-actions" style={{ marginBottom: '28px' }}>
+          <button type="button" className="case-link is-primary" onClick={reset}>
+            TRY AGAIN ↻
+          </button>
+          <Link href="/" className="case-link">
+            GO HOME
+          </Link>
+        </div>
+        <nav aria-label="Popular pages" className="nf-links">
+          <Link href="/work">
+            <strong>Work ↗</strong>
+            <small>Case studies and results</small>
+          </Link>
+          <Link href="/blog">
+            <strong>Blog ↗</strong>
+            <small>Guides and engineering notes</small>
+          </Link>
+          <Link href="/#contact">
+            <strong>Contact ↗</strong>
+            <small>Send a message</small>
+          </Link>
+          <Link href="/hire">
+            <strong>Hire me ↗</strong>
+            <small>Start a project</small>
+          </Link>
+        </nav>
+        {error.digest ? <p className="nf-ref">Reference: {error.digest}</p> : null}
       </div>
     </main>
   )

@@ -54,7 +54,7 @@ export function SplashScreen() {
         justifyContent: 'center',
         gap: '34px',
         opacity: progress === 100 ? 0 : 1,
-        transition: 'opacity 0.6s ease',
+        transition: 'opacity var(--dur-slow) var(--ease-out)',
         pointerEvents: progress === 100 ? 'none' : 'all',
       }}
     >

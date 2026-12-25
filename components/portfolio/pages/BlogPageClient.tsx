@@ -137,7 +137,7 @@ export function BlogPageClient({ blogs, profile }: BlogPageClientProps) {
                     fontSize: '11.5px',
                     letterSpacing: '0.06em',
                     cursor: 'pointer',
-                    transition: 'all 0.15s',
+                    transition: 'all var(--dur-fast) var(--ease-out)',
                   }}
                 >
                   {t.toUpperCase()}

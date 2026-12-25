@@ -77,7 +77,7 @@ export default async function AboutPage() {
         <section className="about-hero">
           <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'About' }]} />
           <div className="about-hero-grid">
-            <div className="about-hero-photo" data-reveal>
+            <div className="about-hero-photo">
               <span aria-hidden="true" className="about-hero-frame" />
               <Image
                 src="/uploads/portrait.jpeg"

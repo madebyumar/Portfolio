@@ -124,6 +124,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
               key={idx}
               data-reveal
               data-hover-bg
+              data-scroll-active
               style={{
                 position: 'relative',
                 display: 'grid',
@@ -136,7 +137,8 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                 boxSizing: 'border-box',
                 borderBottom: '1px solid var(--line)',
                 overflow: 'hidden',
-                transition: 'background 0.3s, color 0.3s',
+                transition:
+                  'opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out), background var(--dur) var(--ease-out), color var(--dur) var(--ease-out)',
               }}
               className="experience-row-responsive"
             >
@@ -152,7 +154,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                     color: 'transparent',
                     WebkitTextStroke: '1.5px var(--line-40)',
                     overflowWrap: 'anywhere',
-                    transition: 'WebkitTextStroke 0.25s ease',
+                    transition: '-webkit-text-stroke-color var(--dur) var(--ease-out)',
                   }}
                 >
                   {eraTitle}
@@ -202,7 +204,7 @@ export function ExperienceSection({ experiences }: ExperienceSectionProps) {
                     margin: '12px 0 14px',
                     letterSpacing: '0.08em',
                     textTransform: 'uppercase',
-                    transition: 'color 0.25s ease',
+                    transition: 'color var(--dur) var(--ease-out)',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',

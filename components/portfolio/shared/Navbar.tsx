@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useFocusTrap } from './useFocusTrap'
 
 interface NavbarProps {
   name?: string
@@ -18,6 +19,9 @@ export function Navbar({
   const [clock, setClock] = useState('--:--')
   const [themeIcon, setThemeIcon] = useState('Light')
   const [menuOpen, setMenuOpen] = useState(false)
+  const navRef = useRef<HTMLElement>(null)
+  const touchY = useRef<number | null>(null)
+  useFocusTrap(navRef, menuOpen)
   const pathname = usePathname()
   const [homeSection, setHomeSection] = useState('')
 
@@ -81,18 +85,24 @@ export function Navbar({
     })
 
     // Scroll progress bar
+    // Scroll progress bar: transform only (no layout), at most once per frame.
+    const bar = document.getElementById('scroll-bar')
+    let barFrame = 0
     const handleScroll = () => {
-      const h = document.documentElement
-      const max = h.scrollHeight - h.clientHeight
-      const p = max > 0 ? (h.scrollTop / max) * 100 : 0
-      const bar = document.getElementById('scroll-bar')
-      if (bar) bar.style.width = p + '%'
+      if (barFrame) return
+      barFrame = requestAnimationFrame(() => {
+        barFrame = 0
+        const h = document.documentElement
+        const max = h.scrollHeight - h.clientHeight
+        if (bar) bar.style.transform = `scaleX(${max > 0 ? h.scrollTop / max : 0})`
+      })
     }
     window.addEventListener('scroll', handleScroll, { passive: true })
 
     return () => {
       clearInterval(timer)
       cancelAnimationFrame(themeFrame)
+      cancelAnimationFrame(barFrame)
       window.removeEventListener('scroll', handleScroll)
     }
   }, [ianaTimezone])
@@ -145,12 +155,15 @@ export function Navbar({
           height: '2px',
           background: 'var(--accent)',
           zIndex: 100,
-          width: '0%',
-          transition: 'width 0.1s ease-out',
+          width: '100%',
+          transform: 'scaleX(0)',
+          transformOrigin: 'left',
+          willChange: 'transform',
         }}
       />
 
       <nav
+        ref={navRef}
         aria-label="Main navigation"
         style={{
           position: 'fixed',
@@ -299,21 +312,49 @@ export function Navbar({
             <span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span>
           </button>
         </div>
-        {menuOpen && (
-          <div id="portfolio-mobile-menu" className="portfolio-mobile-menu">
-            <Link href="/services" onClick={() => setMenuOpen(false)}>SERVICES <span aria-hidden="true">↗</span></Link>
-            <Link href="/work" onClick={() => setMenuOpen(false)}>WORK <span aria-hidden="true">↗</span></Link>
-            <Link href="/#skills" onClick={() => setMenuOpen(false)}>SKILLS <span aria-hidden="true">↗</span></Link>
-            <Link href="/about" onClick={() => setMenuOpen(false)}>ABOUT <span aria-hidden="true">↗</span></Link>
-            <Link href="/blog" onClick={() => setMenuOpen(false)}>BLOG <span aria-hidden="true">↗</span></Link>
-            <Link href="/#contact" onClick={() => setMenuOpen(false)}>CONTACT <span aria-hidden="true">↗</span></Link>
-          </div>
-        )}
+        {/* Always rendered so it can animate out; `inert` keeps it out of tab order when closed. */}
+        <div
+          id="portfolio-mobile-menu"
+          className={`portfolio-mobile-menu${menuOpen ? ' is-open' : ''}`}
+          inert={!menuOpen}
+          aria-hidden={!menuOpen}
+          onTouchStart={(e) => {
+            touchY.current = e.touches[0].clientY
+          }}
+          onTouchEnd={(e) => {
+            if (touchY.current !== null && e.changedTouches[0].clientY - touchY.current < -50) setMenuOpen(false)
+            touchY.current = null
+          }}
+        >
+          {MENU_LINKS.map(([href, label], i) => (
+            <Link
+              key={href}
+              href={href}
+              style={{ '--i': i } as React.CSSProperties}
+              aria-current={activeKey === label.toLowerCase() ? 'page' : undefined}
+              onClick={() => setMenuOpen(false)}
+            >
+              {label} <span aria-hidden="true">↗</span>
+            </Link>
+          ))}
+          <p className="portfolio-mobile-menu-hint" aria-hidden="true">
+            Swipe up to close
+          </p>
+        </div>
       </nav>
       <MobileCta />
     </>
   )
 }
+
+const MENU_LINKS: [string, string][] = [
+  ['/services', 'SERVICES'],
+  ['/work', 'WORK'],
+  ['/#skills', 'SKILLS'],
+  ['/about', 'ABOUT'],
+  ['/blog', 'BLOG'],
+  ['/#contact', 'CONTACT'],
+]
 
 /** Bottom bar on phones once the visitor has scrolled past the first screen. */
 function MobileCta() {
@@ -321,14 +362,26 @@ function MobileCta() {
   const [shown, setShown] = useState(false)
 
   useEffect(() => {
-    const onScroll = () => {
+    // Show only once the hero is behind the visitor, and hide again near the footer.
+    let frame = 0
+    const check = () => {
+      frame = 0
       const doc = document.documentElement
       const nearEnd = doc.scrollHeight - (window.scrollY + window.innerHeight) < 240
-      setShown(window.scrollY > window.innerHeight * 0.6 && !nearEnd)
+      const hero = document.getElementById('top')
+      const pastHero = hero ? hero.getBoundingClientRect().bottom < 80 : window.scrollY > window.innerHeight * 0.6
+      setShown(pastHero && !nearEnd)
+    }
+    // Measure at most once per frame, never inside the scroll event itself.
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check)
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   if (pathname === '/hire') return null

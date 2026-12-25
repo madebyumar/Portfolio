@@ -1,87 +1,52 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { readConsent, writeConsent } from '@/lib/analytics/consent'
 
+/**
+ * Slim analytics-consent bar pinned to the bottom edge. While it shows, <html> carries
+ * `data-consent-bar` so the phone CTA bar and floating buttons stay out of its way.
+ */
 export function ConsentBanner() {
   const [visible, setVisible] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   useEffect(() => {
-    setVisible(readConsent() === null)
+    // Read after mount (localStorage), on the next tick so it never blocks hydration.
+    const id = window.setTimeout(() => setVisible(readConsent() === null), 600)
+    return () => window.clearTimeout(id)
   }, [])
+
+  useEffect(() => {
+    // A data attribute (not a class): React owns <html className> and could overwrite it.
+    const root = document.documentElement
+    if (visible && !leaving) root.dataset.consentBar = ''
+    else delete root.dataset.consentBar
+    return () => {
+      delete root.dataset.consentBar
+    }
+  }, [visible, leaving])
 
   if (!visible) return null
 
+  const decide = (value: 'granted' | 'denied') => {
+    writeConsent(value)
+    setLeaving(true)
+    window.setTimeout(() => setVisible(false), 260)
+  }
+
   return (
-    <div
-      className="consent-banner"
-      role="region"
-      aria-label="Cookie consent"
-      style={{
-        position: 'fixed',
-        left: 16,
-        right: 16,
-        zIndex: 80,
-        maxWidth: 560,
-        margin: '0 auto',
-        background: 'rgba(14,14,12,0.96)',
-        border: '1px solid rgba(255,255,255,0.12)',
-        borderRadius: 12,
-        padding: '16px 18px',
-        boxShadow: '0 18px 50px rgba(0,0,0,0.45)',
-        color: '#f5f5f0',
-        fontFamily: 'Archivo, system-ui, sans-serif',
-      }}
-    >
-      <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: 6 }}>
-        Cookies & analytics
-      </div>
-      <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.5, color: 'rgba(245,245,240,0.72)' }}>
-        I use privacy-friendly analytics (city/device/page, no ads) to improve this portfolio.
-        You can accept or decline. See the{' '}
-        <a href="/privacy" style={{ color: '#d4ff3f' }}>
-          Privacy Policy
-        </a>
-        .
+    <div className={`consent-banner${leaving ? ' is-leaving' : ''}`} role="region" aria-label="Cookie consent">
+      <p>
+        Privacy-friendly analytics (city, device, page; no ads).{' '}
+        <Link href="/privacy">Privacy policy</Link>
       </p>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button
-          type="button"
-          onClick={() => {
-            writeConsent('denied')
-            setVisible(false)
-          }}
-          style={{
-            background: 'transparent',
-            border: '1px solid rgba(255,255,255,0.18)',
-            color: '#fff',
-            borderRadius: 6,
-            padding: '8px 12px',
-            cursor: 'pointer',
-            fontFamily: 'IBM Plex Mono, monospace',
-            fontSize: 12,
-          }}
-        >
+      <div className="consent-actions">
+        <button type="button" onClick={() => decide('denied')}>
           Decline
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            writeConsent('granted')
-            setVisible(false)
-          }}
-          style={{
-            background: '#d4ff3f',
-            border: 'none',
-            color: '#0e0e0c',
-            borderRadius: 6,
-            padding: '8px 12px',
-            cursor: 'pointer',
-            fontFamily: 'IBM Plex Mono, monospace',
-            fontSize: 12,
-            fontWeight: 700,
-          }}
-        >
+        <button type="button" className="is-primary" onClick={() => decide('granted')}>
           Accept
         </button>
       </div>

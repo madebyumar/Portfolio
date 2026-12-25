@@ -16,7 +16,8 @@ export function morphToProject(
   router: Router,
   href: string,
   slug: string,
-  source: HTMLElement | null
+  source: HTMLElement | null,
+  title?: HTMLElement | null
 ) {
   const doc = document as VTDocument
   if (
@@ -34,6 +35,7 @@ export function morphToProject(
   e.preventDefault()
   const name = `project-${slug}`
   source.style.viewTransitionName = name
+  if (title) title.style.viewTransitionName = `project-title-${slug}`
   const win = window as VTWindow
   win.__projectMorph = true
 
@@ -46,6 +48,7 @@ export function morphToProject(
           const cover = document.querySelector<HTMLElement>('.case-cover')
           if ((cover && window.location.pathname === href) || performance.now() - started > 2500) {
             source.style.viewTransitionName = ''
+            if (title) title.style.viewTransitionName = ''
             window.scrollTo(0, 0)
             resolve()
           } else {

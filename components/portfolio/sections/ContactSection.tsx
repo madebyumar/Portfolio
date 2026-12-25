@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { socialLink } from '../socialLinks'
 import { PROJECT_TYPES as SHARED_TYPES, whatsappWithText, type ContactPrefill } from '@/lib/contact-link'
 import { TurnstileField } from '@/components/portfolio/effects/TurnstileField'
+import { celebrate } from '@/lib/ui/confetti'
 
 interface ContactSectionProps {
   email?: string
@@ -17,6 +18,18 @@ const BUDGETS = ['Under $1k', '$1k – $5k', '$5k – $15k', '$15k+', 'Not sure 
 const TIMELINES = ['ASAP', 'Within a month', '1 – 3 months', 'Flexible']
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
+const DRAFT_KEY = 'contact-draft'
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+type FieldName = 'name' | 'email' | 'message'
+
+/** Inline checks shown under each required field once the visitor has left it. */
+function fieldError(field: FieldName, value: string): string {
+  const v = value.trim()
+  if (field === 'name') return v.length < 2 ? 'Please add your name.' : ''
+  if (field === 'email') return !v ? 'Please add your email.' : EMAIL_RE.test(v) ? '' : 'That email looks incomplete.'
+  return v.length < 10 ? 'A sentence or two about the project helps (10+ characters).' : ''
+}
 
 export function ContactSection({
   email = 'contact@umarshoaib.com',
@@ -39,6 +52,49 @@ export function ContactSection({
   const [submitting, setSubmitting] = useState(false)
   const [sentSuccess, setSentSuccess] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [touched, setTouched] = useState<Record<FieldName, boolean>>({ name: false, email: false, message: false })
+  const [draftSaved, setDraftSaved] = useState(false)
+
+  const errorFor = (f: FieldName) => (touched[f] ? fieldError(f, formData[f]) : '')
+  const stateFor = (f: FieldName) => (!touched[f] ? undefined : fieldError(f, formData[f]) ? 'error' : 'ok')
+  const touch = (f: FieldName) => setTouched((t) => (t[f] ? t : { ...t, [f]: true }))
+
+  // Restore an unsent draft (typed earlier, then the tab was closed or reloaded).
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY)
+        if (!raw) return
+        const d = JSON.parse(raw) as Partial<typeof formData>
+        if (!d || typeof d !== 'object') return
+        setFormData((f) => ({
+          ...f,
+          name: f.name || String(d.name || ''),
+          email: f.email || String(d.email || ''),
+          subject: f.subject || String(d.subject || ''),
+          message: f.message || String(d.message || ''),
+        }))
+      } catch {}
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [])
+
+  // Save the draft a moment after typing stops.
+  useEffect(() => {
+    const { name, email: mail, subject, message } = formData
+    const id = window.setTimeout(() => {
+      try {
+        if (name || mail || subject || message) {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, email: mail, subject, message }))
+          setDraftSaved(true)
+        } else {
+          localStorage.removeItem(DRAFT_KEY)
+          setDraftSaved(false)
+        }
+      } catch {}
+    }, 500)
+    return () => window.clearTimeout(id)
+  }, [formData])
 
   const onTurnstile = useCallback((token: string) => setTurnstileToken(token), [])
 
@@ -81,6 +137,14 @@ export function ContactSection({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Show every field's message at once and jump to the first problem instead of sending.
+    const fields: FieldName[] = ['name', 'email', 'message']
+    const firstBad = fields.find((f) => fieldError(f, formData[f]))
+    if (firstBad) {
+      setTouched({ name: true, email: true, message: true })
+      document.getElementById(`contact-${firstBad}`)?.focus()
+      return
+    }
     setSubmitting(true)
     setErrorMsg('')
     try {
@@ -97,9 +161,13 @@ export function ContactSection({
       const data = await res.json()
       if (res.ok && data.success) {
         setSentSuccess(true)
+        celebrate()
         try {
           sessionStorage.setItem('contact-sent', '1') // the exit-intent card stays away after this
+          localStorage.removeItem(DRAFT_KEY)
         } catch {}
+        setTouched({ name: false, email: false, message: false })
+        setDraftSaved(false)
         setFormData({ name: '', email: '', subject: '', message: '', company: '', projectType: '', budget: '', timeline: '' })
         setTurnstileToken('')
         void import('@/lib/analytics/consent').then(({ trackEvent }) => trackEvent('contact_submit'))
@@ -149,7 +217,7 @@ export function ContactSection({
           color: 'transparent',
           WebkitTextStroke: '2px var(--ink)',
           textDecoration: 'none',
-          transition: 'color 0.25s, -webkit-text-stroke-color 0.25s',
+          transition: 'color var(--dur) var(--ease-out), -webkit-text-stroke-color var(--dur) var(--ease-out)',
           cursor: 'pointer',
         }}
         onMouseEnter={(e) => {
@@ -239,7 +307,7 @@ export function ContactSection({
             fontFamily: 'var(--font-mono), monospace',
             fontSize: '12px',
             cursor: 'pointer',
-            transition: 'all 0.2s',
+            transition: 'all var(--dur-fast) var(--ease-out)',
           }}
         >
           {showForm ? 'CLOSE INQUIRY FORM ✕' : 'LEAVE A MESSAGE INBOX ✉'}
@@ -293,7 +361,7 @@ export function ContactSection({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div
                 style={{
                   fontFamily: 'var(--font-display), sans-serif',
@@ -361,6 +429,11 @@ export function ContactSection({
                   maxLength={120}
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onBlur={() => formData.name && touch('name')}
+                  className="contact-field"
+                  data-state={stateFor('name')}
+                  aria-invalid={stateFor('name') === 'error' || undefined}
+                  aria-describedby={errorFor('name') ? 'contact-name-error' : undefined}
                   style={{
                     width: '100%',
                     background: 'var(--bg)',
@@ -373,6 +446,9 @@ export function ContactSection({
                     outline: 'none',
                   }}
                 />
+                <p id="contact-name-error" className="contact-field-error" aria-live="polite" hidden={!errorFor('name')}>
+                  {errorFor('name')}
+                </p>
               </div>
 
               <div>
@@ -397,6 +473,11 @@ export function ContactSection({
                   maxLength={254}
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  onBlur={() => formData.email && touch('email')}
+                  className="contact-field"
+                  data-state={stateFor('email')}
+                  aria-invalid={stateFor('email') === 'error' || undefined}
+                  aria-describedby={errorFor('email') ? 'contact-email-error' : undefined}
                   style={{
                     width: '100%',
                     background: 'var(--bg)',
@@ -409,6 +490,9 @@ export function ContactSection({
                     outline: 'none',
                   }}
                 />
+                <p id="contact-email-error" className="contact-field-error" aria-live="polite" hidden={!errorFor('email')}>
+                  {errorFor('email')}
+                </p>
               </div>
 
               <fieldset className="contact-choices">
@@ -511,6 +595,11 @@ export function ContactSection({
                   rows={4}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  onBlur={() => formData.message && touch('message')}
+                  className="contact-field"
+                  data-state={stateFor('message')}
+                  aria-invalid={stateFor('message') === 'error' || undefined}
+                  aria-describedby={errorFor('message') ? 'contact-message-error' : undefined}
                   style={{
                     width: '100%',
                     background: 'var(--bg)',
@@ -524,6 +613,13 @@ export function ContactSection({
                     resize: 'vertical',
                   }}
                 />
+                <p id="contact-message-error" className="contact-field-error" aria-live="polite" hidden={!errorFor('message')}>
+                  {errorFor('message')}
+                </p>
+                <div className="contact-field-meta">
+                  <span aria-live="polite">{draftSaved ? 'Draft saved on this device' : ''}</span>
+                  <span>{formData.message.length}/5000</span>
+                </div>
               </div>
 
               {TURNSTILE_SITE_KEY ? (
@@ -532,6 +628,8 @@ export function ContactSection({
 
               <button
                 type="submit"
+                className="contact-submit"
+                aria-busy={submitting}
                 disabled={submitting}
                 style={{
                   background: 'var(--accent)',
@@ -546,7 +644,13 @@ export function ContactSection({
                   marginTop: '8px',
                 }}
               >
-                {submitting ? 'SENDING INQUIRY...' : 'SEND INQUIRY ↗'}
+                {submitting ? (
+                  <>
+                    <span className="btn-spinner" aria-hidden="true" /> SENDING…
+                  </>
+                ) : (
+                  'SEND INQUIRY ↗'
+                )}
               </button>
             </form>
           )}

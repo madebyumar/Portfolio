@@ -85,7 +85,6 @@ export function Hero({
         {/* Huge Name Headline */}
         <h1
           className="portfolio-hero-title"
-          data-hero-in="2"
           style={{
             margin: 0,
             fontFamily: 'var(--font-display), sans-serif',
@@ -96,17 +95,24 @@ export function Hero({
             textTransform: 'uppercase',
           }}
         >
-          {firstName}
-          <br />
-          <span
-            style={{
-              color: 'transparent',
-              WebkitTextStroke: '2px var(--ink)',
-            }}
-          >
-            {lastName}
+          {/* Each line rises out of its own mask, then the accent dot pops in. */}
+          <span className="hero-line">
+            <span className="hero-line-inner">{firstName}</span>
           </span>
-          <span style={{ color: 'var(--accent)' }}>.</span>
+          <span className="hero-line">
+            <span
+              className="hero-line-inner hero-line-2"
+              style={{
+                color: 'transparent',
+                WebkitTextStroke: '2px var(--ink)',
+              }}
+            >
+              {lastName}
+            </span>
+            <span className="hero-dot" style={{ color: 'var(--accent)' }}>
+              .
+            </span>
+          </span>
         </h1>
 
         {/* Bio paragraph & Quick Links */}

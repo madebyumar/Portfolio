@@ -75,6 +75,7 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
           <h1
             className="portfolio-case-title"
             style={{
+              viewTransitionName: `project-title-${project.slug}`,
               margin: 0,
               fontFamily: 'var(--font-display), sans-serif',
               fontWeight: 800,
@@ -382,7 +383,7 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
                   textAlign: 'center',
                   fontFamily: 'var(--font-mono), monospace',
                   textDecoration: 'none',
-                  transition: 'background 0.2s',
+                  transition: 'background var(--dur-fast) var(--ease-out)',
                 }}
               >
                 EMAIL ME ↗
@@ -401,7 +402,7 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
                     fontFamily: 'var(--font-mono), monospace',
                     color: 'var(--ink)',
                     textDecoration: 'none',
-                    transition: 'border-color 0.2s, color 0.2s',
+                    transition: 'border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)',
                   }}
                 >
                   WHATSAPP ↗
@@ -514,7 +515,7 @@ export function ProjectPageClient({ projects, slug, profile, relatedPosts = [] }
                       borderBottom: '1px solid var(--line)',
                       color: 'var(--ink)',
                       textDecoration: 'none',
-                      transition: 'background 0.2s, color 0.2s',
+                      transition: 'background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)',
                     }}
                     className="project-row-responsive"
                   >

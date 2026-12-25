@@ -11,6 +11,7 @@ import type { BlogPost, Profile } from '@/lib/data/types'
 import { serviceCtaForPost } from '@/lib/blog-service-match'
 import { FloatingToc, HelpfulVote, NewsletterForm, ReadingTimeLeft, ShareButtons, highlightCode } from './ArticleExtras'
 import { showToast } from '@/lib/ui/toast'
+import { Lightbox } from './CaseMedia'
 
 interface BlogArticleClientProps {
   post: BlogPost
@@ -39,6 +40,40 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
   const authorName = profile?.name || 'Umar Shoaib'
   const cta = serviceCtaForPost(post.slug)
   const bodyRef = React.useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = React.useState<{ src: string; alt: string } | null>(null)
+  const closeZoom = React.useCallback(() => setZoom(null), [])
+  const noop = React.useCallback(() => {}, [])
+
+  // Tap / click an image in the article to see it full screen.
+  React.useEffect(() => {
+    const body = bodyRef.current
+    if (!body) return
+    const imgs = body.querySelectorAll<HTMLImageElement>('img')
+    imgs.forEach((img) => {
+      img.classList.add('is-zoomable')
+      img.tabIndex = 0
+      img.setAttribute('role', 'button')
+      img.setAttribute('aria-label', `Enlarge image${img.alt ? `: ${img.alt}` : ''}`)
+    })
+    const open = (img: HTMLImageElement) => setZoom({ src: img.currentSrc || img.src, alt: img.alt })
+    const onClick = (e: MouseEvent) => {
+      const img = (e.target as Element | null)?.closest('img')
+      if (img && body.contains(img)) open(img as HTMLImageElement)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.tagName === 'IMG' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault()
+        open(t as HTMLImageElement)
+      }
+    }
+    body.addEventListener('click', onClick)
+    body.addEventListener('keydown', onKey)
+    return () => {
+      body.removeEventListener('click', onClick)
+      body.removeEventListener('keydown', onKey)
+    }
+  }, [post.content])
   const minutes = React.useMemo(() => {
     const fromLabel = Number.parseInt(post.read_time || '', 10)
     if (Number.isFinite(fromLabel) && fromLabel > 0) return fromLabel
@@ -248,7 +283,6 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
           id="article-body"
           className="article-body"
           style={{
-            fontSize: '16.5px',
             lineHeight: 1.8,
             color: 'var(--ink-80)',
           }}
@@ -334,35 +368,32 @@ export function BlogArticleClient({ post, related = [], profile }: BlogArticleCl
         </section>
 
         {related.length > 0 && (
-          <nav aria-label="Related articles" style={{ marginTop: '64px' }}>
-            <h2
-              style={{
-                fontFamily: 'var(--font-display), sans-serif',
-                fontSize: '24px',
-                margin: '0 0 20px',
-              }}
-            >
-              Related articles
-            </h2>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '16px' }}>
-              {related.map((r) => (
-                <li key={r.slug} style={{ borderBottom: '1px solid var(--line)', paddingBottom: '16px' }}>
-                  <Link
-                    href={`/blog/${r.slug}`}
-                    style={{ color: 'var(--ink)', textDecoration: 'none', fontWeight: 600, fontSize: '17px' }}
-                  >
-                    {r.title}
+          <nav aria-label="Read next" className="read-next">
+            <h2>Read next</h2>
+            <ul>
+              {related.map((r, i) => (
+                <li key={r.slug} className={i === 0 ? 'is-first' : ''}>
+                  <Link href={`/blog/${r.slug}`}>
+                    {r.img ? (
+                      <span className="read-next-media">
+                        <MediaImage src={r.img} alt="" fill sizes="(max-width: 760px) 100vw, 360px" style={{ objectFit: 'cover' }} />
+                      </span>
+                    ) : null}
+                    <span className="read-next-body">
+                      <small>{i === 0 ? 'UP NEXT' : r.tag || 'ARTICLE'}</small>
+                      <strong>{r.title}</strong>
+                      {r.excerpt && <span className="read-next-excerpt">{r.excerpt}</span>}
+                      <span className="read-next-cta" aria-hidden="true">
+                        READ →
+                      </span>
+                    </span>
                   </Link>
-                  {r.excerpt && (
-                    <p style={{ margin: '6px 0 0', color: 'var(--ink-60)', fontSize: '14.5px', lineHeight: 1.6 }}>
-                      {r.excerpt}
-                    </p>
-                  )}
                 </li>
               ))}
             </ul>
           </nav>
         )}
+        {zoom && <Lightbox images={[zoom.src]} index={0} title={zoom.alt || post.title} onChange={noop} onClose={closeZoom} />}
 
         <div
           style={{

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Navbar } from '@/components/portfolio/shared/Navbar'
+import { SearchButton } from '@/components/portfolio/shared/SearchButton'
 
 // Override the layout's "index, follow" so a 404 carries a single noindex directive.
 export const metadata: Metadata = {
@@ -16,8 +18,13 @@ const DESTINATIONS = [
 
 export default function NotFound() {
   return (
+    <>
+    <Navbar />
     <main id="main-content" className="nf-page">
       <div className="nf-inner">
+        <p className="nf-big" aria-hidden="true">
+          4<span>0</span>4
+        </p>
         <p className="nf-kicker">404 · NOT FOUND</p>
         <h1>
           Lost the thread<span style={{ color: 'var(--accent)' }}>.</span>
@@ -41,10 +48,14 @@ export default function NotFound() {
           ))}
         </nav>
 
-        <Link href="/" className="nf-home">
-          ← BACK TO HOME
-        </Link>
+        <div className="nf-actions">
+          <Link href="/" className="nf-home">
+            ← BACK TO HOME
+          </Link>
+          <SearchButton className="nf-home">SEARCH THE WHOLE SITE (CTRL K)</SearchButton>
+        </div>
       </div>
     </main>
+    </>
   )
 }
